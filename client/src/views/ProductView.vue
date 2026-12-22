@@ -1,498 +1,415 @@
-<script setup>
-import Carousel from "../components/Carousel.vue";
-import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
-import { Tabs, Tab } from 'vue3-tabs-component';
-import { ProductComponent, ProductComponentValue } from "@/components/productComponent";
-import useCartStore from "@/stores/CartStore"
-import { useLoginStore } from "@/stores/LoginStore";
-import axios from "axios";
-import { useToast } from "vue-toastification";
-import {QuantityCounterComponent} from "@/components/quantityCounterComponent";
-import { VChipGroup, VChip } from "vuetify/components";
-import { useCategoryStore } from "@/stores/CategoryStore";
-import {PageBannerComponent,BreadcrumbValue} from "@/components/pageBannerComponent";
-import { router_names } from "@/router";
-</script> 
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import { Tabs, Tab } from 'vue3-tabs-component'
+import { VChipGroup, VChip } from 'vuetify/components'
+import { useToast } from 'vue-toastification'
+import Carousel from '@/components/Carousel.vue'
+import { ProductComponent, ProductComponentValue } from '@/components/productComponent'
+import { QuantityCounterComponent } from '@/components/quantityCounterComponent'
+import { PageBannerComponent, BreadcrumbValue } from '@/components/pageBannerComponent'
+import useCartStore from '@/stores/CartStore'
+import { useLoginStore } from '@/stores/LoginStore'
+import { useCategoryStore } from '@/stores/CategoryStore'
+import { useUiStore } from '@/stores/uiStore'
+import { customerSaveService, productService } from '@/services'
+import { router_names } from '@/router'
+import type { CustomerSave, ProductDetail } from '@/types'
+
+const route = useRoute()
+const toast = useToast()
+const cartStore = useCartStore()
+const loginStore = useLoginStore()
+const categoryStore = useCategoryStore()
+const uiStore = useUiStore()
+
+const productCartCount = ref(1)
+const selectedVariation = ref<Record<string, string>>({})
+const product = ref<ProductDetail>({
+  id: '',
+  images: [],
+  name: '',
+  description: '',
+  price: 0,
+  categoryId: null,
+  variation: []
+})
+const bestSellers = ref<ProductComponentValue[]>([])
+const savedLists = ref<CustomerSave[]>([])
+const showListDropdown = ref(false)
+const showShareDropdown = ref(false)
+
+const breadcrumbList = computed(() => {
+  const parents = product.value.categoryId
+    ? categoryStore.parentCategories(product.value.categoryId)
+    : []
+  return parents
+    .map(
+      (x) =>
+        new BreadcrumbValue({
+          text: x.name,
+          link: { name: router_names.shop, params: { category: x.id } }
+        })
+    )
+    .concat([new BreadcrumbValue({ text: product.value.name })])
+})
+
+const currentProductId = computed(() => Number(product.value.id))
+
+const isProductInList = (list: CustomerSave) =>
+  list.items?.some((item) => item.product?.id === currentProductId.value) ?? false
+
+const isSavedAnywhere = computed(() => savedLists.value.some(isProductInList))
+
+const loadProduct = async () => {
+  const id = String(route.params.id || '')
+  if (!id) return
+
+  selectedVariation.value = {}
+  const res = await productService.getById(id)
+  if (res.isSuccess && res.data) {
+    product.value = res.data
+    const existingCartItem = cartStore.items.find((x) => x.productId === Number(res.data.id))
+    productCartCount.value = existingCartItem?.quantity ?? 1
+  }
+}
+
+const loadBestSellers = async () => {
+  const res = await productService.getCatalogList({ page: 1, sort: 0 })
+  if (res.isSuccess && Array.isArray(res.data?.values)) {
+    bestSellers.value = res.data.values
+      .filter((x) => String(x.id) !== String(route.params.id))
+      .slice(0, 6)
+      .map((x) => new ProductComponentValue(x as any))
+  }
+}
+
+const loadSavedLists = async () => {
+  if (!loginStore.isLogged) {
+    savedLists.value = []
+    return
+  }
+  const res = await customerSaveService.getList()
+  if (res.isSuccess && Array.isArray(res.data)) {
+    savedLists.value = res.data
+  }
+}
+
+const addToCart = async () => {
+  const res = await cartStore.addOrUpdate(product.value.id, productCartCount.value, selectedVariation.value)
+  if (res.isSuccess) {
+    await cartStore.loadCart()
+    toast.success('Added to your cart.')
+  }
+}
+
+const toggleListDropdown = async () => {
+  showListDropdown.value = !showListDropdown.value
+  if (showListDropdown.value && loginStore.isLogged) {
+    await loadSavedLists()
+  }
+}
+
+const toggleProductInList = async (list: CustomerSave) => {
+  if (!currentProductId.value) return
+  const exists = isProductInList(list)
+  const res = exists
+    ? await customerSaveService.removeItem(list.id, currentProductId.value)
+    : await customerSaveService.addItem(list.id, currentProductId.value)
+
+  if (res.isSuccess) {
+    toast.success(exists ? `Removed from "${list.name}".` : `Saved to "${list.name}".`)
+    await loadSavedLists()
+  }
+}
+
+const copyProductLink = async () => {
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+    toast.success('Product link copied to clipboard.')
+  } catch {
+    toast.info(window.location.href)
+  }
+  showShareDropdown.value = false
+}
+
+const whatsappShareUrl = computed(
+  () => `https://wa.me/?text=${encodeURIComponent(`${product.value.name} - ${window.location.href}`)}`
+)
+
+const twitterShareUrl = computed(
+  () => `https://twitter.com/intent/tweet?text=${encodeURIComponent(product.value.name)}&url=${encodeURIComponent(window.location.href)}`
+)
+
+onMounted(async () => {
+  await Promise.all([loadProduct(), loadBestSellers(), loadSavedLists()])
+})
+
+watch(
+  () => route.params.id,
+  async () => {
+    await Promise.all([loadProduct(), loadBestSellers()])
+  }
+)
+</script>
+
 <template>
-    <PageBannerComponent :breadcrumbList="breadcrumbList" :title="product.name"></PageBannerComponent>
-    <div class="container mb-5">
-        <div class="row justify-content-center theme_bg_3 mt-5 pt-4 pb-4">
-            <div class="col-md-8 col-lg-5">
-                <Carousel v-if="product.images.length > 0" :items="1" :nav="false">
-                    <img v-for="img in product.images" :src="img" alt="">
-                </Carousel>
-            </div>
-            <div class="col-lg-6 product_description">
-                <h3 class="text_theme">{{ product.name }}</h3>
-                <h4>{{ product.price }} $</h4>
-                <div class="product_reviews_section">
-                    <div class="d-flex align-items-center">
-                        <span class="h4 m-0 me-2">3.6</span>
-                        <div class="product_reviews_stars">
-                            <img src="@/assets/img/rating_disabled_star.svg" alt="">
-                            <img src="@/assets/img/rating_star.svg" class="active" alt="">
-                        </div>
-                    </div>
-                    <div class="product_reviews_count">
-                        16 Review
-                    </div>
+  <PageBannerComponent :breadcrumbList="breadcrumbList" :title="product.name" />
+  <div class="container mb-5">
+    <div class="row justify-content-center theme_bg_3 mt-5 pt-4 pb-4">
+      <div class="col-md-8 col-lg-5">
+        <Carousel v-if="product.images.length > 0" :items="1" :nav="product.images.length > 1">
+          <img v-for="img in product.images" :key="img" :src="img" :alt="product.name" class="product_gallery_img" />
+        </Carousel>
+      </div>
+      <div class="col-lg-6 product_description">
+        <h3 class="text_theme">{{ product.name }}</h3>
+        <h4>${{ product.price }}</h4>
+
+        <div v-for="(variation, index) in product.variation || []" :key="variation.id || index" class="mt-3">
+          <h6 class="text_theme mb-1">Select {{ variation.name }}</h6>
+          <v-chip-group
+            v-if="variation.id"
+            v-model="selectedVariation[variation.id]"
+            selected-class="text-primary"
+            column
+          >
+            <v-chip v-for="tag in variation.value" :key="tag" :value="tag" label>
+              {{ tag }}
+            </v-chip>
+          </v-chip-group>
+        </div>
+
+        <div class="product_cart_section mt-3">
+          <QuantityCounterComponent v-model="productCartCount" class="me-3" />
+          <button type="button" class="btn btn-primary" :disabled="uiStore.isLoading" @click="addToCart">
+            <FontAwesomeIcon icon="cart-shopping" class="me-2" />Add to Cart
+          </button>
+        </div>
+
+        <div class="product_boxs_section">
+          <div><FontAwesomeIcon icon="truck" /> Fast Delivery</div>
+          <div><FontAwesomeIcon icon="shield-halved" /> 14-Day Return Guarantee</div>
+          <div><FontAwesomeIcon icon="credit-card" /> Secure Payment</div>
+        </div>
+
+        <hr />
+
+        <div class="product_buttons_section">
+          <div class="save_btn_outer" v-on-click-outside-handler="() => (showListDropdown = false)">
+            <button
+              type="button"
+              :class="['btn show_list_dropdown', { active: showListDropdown }]"
+              @click="toggleListDropdown"
+            >
+              <FontAwesomeIcon :icon="[isSavedAnywhere ? 'fas' : 'far', 'bookmark']" class="me-1" />
+              {{ isSavedAnywhere ? 'Saved' : 'Save' }}
+            </button>
+            <div v-if="showListDropdown" class="save_btn_dropdown theme_border shadow-sm">
+              <h6 class="text_theme mb-2">Save to List</h6>
+              <template v-if="!loginStore.isLogged">
+                <p class="small text-muted mb-2">Sign in to save products to your lists.</p>
+                <RouterLink :to="{ name: router_names.login }" class="btn btn-outline-primary btn-sm w-100">
+                  Login
+                </RouterLink>
+              </template>
+              <template v-else>
+                <div v-if="savedLists.length === 0" class="small text-muted mb-2">
+                  No lists created yet.
                 </div>
-                <div v-for="(variation, index) in product.variation" :key="index">
-                    <h5 class="text_theme m-0">Select {{ variation.name }}</h5>
-                    <v-chip-group selected-class="text-primary" column v-model="selectedVariation[variation.id]">
-                        <v-chip v-for="tag in variation.value" :key="tag" :value="tag" label>
-                            {{ tag }}
-                        </v-chip>
-                    </v-chip-group>
-                </div>
-                <div class="product_cart_section mt-2">
-                    <QuantityCounterComponent class="me-3" v-model="productCartCount" />
-                    <button class="btn btn-primary" @click="addToCart" :disabled="isLoading">
-                        <FontAwesomeIcon icon="cart-shopping" /> Add Cart
+                <ul v-else class="mb-2">
+                  <li v-for="list in savedLists" :key="list.id">
+                    <button type="button" class="btn btn-sm" @click="toggleProductInList(list)">
+                      <span>{{ list.name }}</span>
+                      <FontAwesomeIcon :icon="[isProductInList(list) ? 'fas' : 'far', 'bookmark']" />
                     </button>
-                </div>
-                <div class="product_boxs_section">
-                    <div>
-                        <FontAwesomeIcon icon="truck" /> Hızlı Teslimat
-                    </div>
-                    <div>
-                        <FontAwesomeIcon icon="shield-halved" /> 14 Day Return Guarantee
-                    </div>
-                    <div>
-                        <FontAwesomeIcon icon="credit-card" /> Security Payment
-                    </div>
-                </div>
-                <hr>
-                <div class="product_buttons_section">
-                    <div class="save_btn_outer" v-on-click-outside-handler="() => { showListDropdown = false; }">
-                        <button :class="'btn show_list_dropdown' + (showListDropdown ? ' active' : '')"
-                            @click="toggleShowListDropdown">
-                            <FontAwesomeIcon :icon="['far', 'bookmark']" /> Save
-                        </button>
-                        <div v-if="showListDropdown" class="save_btn_dropdown">
-                            <h6>Add To List</h6>
-                            <ul>
-                                <li><button class="btn">Lorem Ipsum
-                                        <FontAwesomeIcon :icon="['far', 'bookmark']" />
-                                    </button></li>
-                                <li><button class="btn">Lorem Ipsum
-                                        <FontAwesomeIcon :icon="['fas', 'bookmark']" />
-                                    </button></li>
-                                <li><button class="btn">Lorem Ipsum
-                                        <FontAwesomeIcon :icon="['far', 'bookmark']" />
-                                    </button></li>
-                            </ul>
-                        </div>
-                    </div>
-                    <div class="share_btn_outer" v-on-click-outside-handler="() => { showShareDropdown = false; }">
-                        <button :class="'btn' + (showShareDropdown ? ' active' : '')" @click="toggleShowShareDropdown">
-                            <FontAwesomeIcon icon="share" /> Share
-                        </button>
-                        <div v-if="showShareDropdown" class="share_btn_dropdown">
-                            <a href="#">
-                                <FontAwesomeIcon icon="link" />
-                            </a>
-                            <a href="#">
-                                <FontAwesomeIcon :icon="['fab', 'whatsapp']" />
-                            </a>
-                            <a href="#">
-                                <FontAwesomeIcon :icon="['fab', 'instagram']" />
-                            </a>
-                        </div>
-                    </div>
-                </div>
+                  </li>
+                </ul>
+                <RouterLink
+                  :to="{ name: router_names.user_savelist }"
+                  class="btn btn-outline-primary btn-sm w-100 mt-1"
+                >
+                  Manage Lists
+                </RouterLink>
+              </template>
             </div>
+          </div>
+
+          <div class="share_btn_outer" v-on-click-outside-handler="() => (showShareDropdown = false)">
+            <button
+              type="button"
+              :class="['btn', { active: showShareDropdown }]"
+              @click="showShareDropdown = !showShareDropdown"
+            >
+              <FontAwesomeIcon icon="share" class="me-1" />Share
+            </button>
+            <div v-if="showShareDropdown" class="share_btn_dropdown theme_border shadow-sm">
+              <button type="button" class="share_circle_btn" title="Copy Link" @click="copyProductLink">
+                <FontAwesomeIcon icon="link" />
+              </button>
+              <a
+                :href="whatsappShareUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="share_circle_btn"
+                title="Share on WhatsApp"
+              >
+                <FontAwesomeIcon :icon="['fab', 'whatsapp']" />
+              </a>
+              <a
+                :href="twitterShareUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="share_circle_btn"
+                title="Share on X"
+              >
+                <FontAwesomeIcon :icon="['fab', 'twitter']" />
+              </a>
+            </div>
+          </div>
         </div>
-        <div class="row">
-            <div class="col-12">
-                <Tabs>
-                    <Tab name="Details">
-                        <div v-html="product.description"></div>
-                        <ul class="odd_even_list">
-                            <li><span>Lorem</span><span>ipsum</span></li>
-                            <li><span>Lorem</span><span>ipsum</span></li>
-                            <li><span>Lorem</span><span>ipsum</span></li>
-                            <li><span>Lorem</span><span>ipsum</span></li>
-                            <li><span>Lorem</span><span>ipsum</span></li>
-                            <li><span>Lorem</span><span>ipsum</span></li>
-                        </ul>
-                    </Tab>
-                    <Tab name="Comments">
-                        <div class="comment_outer">
-                            <div class="comment_picture">
-                                <img src="@/assets/img/e.webp" alt="">
-                            </div>
-                            <div class="comment_inner">
-                                <div class="comment_meta_outer">
-                                    <div class="product_reviews_stars">
-                                        <img src="@/assets/img/rating_disabled_star.svg" alt="">
-                                        <img src="@/assets/img/rating_star.svg" class="active" alt="">
-                                    </div>
-                                    <div>
-                                        12 October, Saturday 2023 | D***** Z*****
-                                    </div>
-                                </div>
-                                <div class="comment_text theme_bg_3">
-                                    Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum
-                                    has been the industry's standard dummy text ever since the 1500s, when an unknown
-                                    printer took a galley of type and scrambled it to make a type specimen book. It has
-                                    survived not only five centuries, but also the leap into electronic typesetting,
-                                    remaining essentially unchanged. It was popularised in the 1960s with the release of
-                                    Letraset sheets containing Lorem Ipsum passages, and more recently with desktop
-                                    publishing software like Aldus PageMaker including versions of Lorem Ipsum.
-                                </div>
-                                <div class="comment_like_dislike">
-                                    <span>Is this comment useful?</span>
-                                    <button class="btn">
-                                        <FontAwesomeIcon :icon="['far', 'thumbs-up']" /> 3
-                                    </button>
-                                    <button class="btn">
-                                        <FontAwesomeIcon :icon="['far', 'thumbs-down']" /> 2
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="comment_outer">
-                            <div class="comment_picture">
-                                <img src="@/assets/img/e.webp" alt="">
-                            </div>
-                            <div class="comment_inner">
-                                <div class="comment_meta_outer">
-                                    <div class="product_reviews_stars">
-                                        <img src="@/assets/img/rating_disabled_star.svg" alt="">
-                                        <img src="@/assets/img/rating_star.svg" class="active" alt="">
-                                    </div>
-                                    <div>
-                                        12 October, Saturday 2023 | D***** Z*****
-                                    </div>
-                                </div>
-                                <div class="comment_text theme_bg_3">
-                                    Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum
-                                    has been the industry's standard dummy text ever since the 1500s, when an unknown
-                                    printer took a galley of type and scrambled it to make a type specimen book. It has
-                                    survived not only five centuries, but also the leap into electronic typesetting,
-                                    remaining essentially unchanged. It was popularised in the 1960s with the release of
-                                    Letraset sheets containing Lorem Ipsum passages, and more recently with desktop
-                                    publishing software like Aldus PageMaker including versions of Lorem Ipsum.
-                                </div>
-                                <div class="comment_like_dislike">
-                                    <span>Is this comment useful?</span>
-                                    <button class="btn">
-                                        <FontAwesomeIcon :icon="['far', 'thumbs-up']" /> 3
-                                    </button>
-                                    <button class="btn">
-                                        <FontAwesomeIcon :icon="['far', 'thumbs-down']" /> 2
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </Tab>
-                    <Tab name="Questions">
-                        <div class="question">
-                            <h5>Question</h5>
-                            <div class="question_text theme_bg_3">
-                                Lorem ipsum dolor sit amet consectetur adipisicing elit. Necessitatibus doloremque iusto
-                                perspiciatis, illum possimus vel?
-                            </div>
-                            <div class="question_meta">
-                                12 September 2023 | A**** Z****
-                            </div>
-                            <h5>Answer</h5>
-                            <div class="question_answer">
-                                Lorem ipsum dolor sit amet consectetur adipisicing elit. Magni, corrupti!
-                            </div>
-                            <div>
-                                12 September 2023
-                            </div>
-                        </div>
-                        <div class="question">
-                            <h5>Question</h5>
-                            <div class="question_text theme_bg_3">
-                                Lorem ipsum dolor sit amet consectetur adipisicing elit. Necessitatibus doloremque iusto
-                                perspiciatis, illum possimus vel?
-                            </div>
-                            <div class="question_meta">
-                                12 September 2023 | A**** Z****
-                            </div>
-                            <h5>Answer</h5>
-                            <div class="question_answer">
-                                Lorem ipsum dolor sit amet consectetur adipisicing elit. Magni, corrupti!
-                            </div>
-                            <div>
-                                12 September 2023
-                            </div>
-                        </div>
-                    </Tab>
-                </Tabs>
-            </div>
-            <h1 class="text-center">Best Sellers</h1>
-            <div class="divider_line mb-3"></div>
-            <div class="col-12">
-                <Carousel :loop="true" :responsive="{ 0: { items: 1, nav: false }, 992: { items: 3 } }">
-                    <ProductComponent v-for="pr in products" :value="pr" class="m-3"></ProductComponent>
-                </Carousel>
-            </div>
-        </div>
+      </div>
     </div>
+
+    <div class="row mt-4">
+      <div class="col-12">
+        <Tabs>
+          <Tab name="Details">
+            <div v-if="product.description" v-html="product.description"></div>
+            <p v-else class="text-muted">No detailed description available for this product.</p>
+          </Tab>
+          <Tab name="Comments">
+            <div class="py-4 text-center text-muted">
+              No reviews yet. Customer reviews will be available soon.
+            </div>
+          </Tab>
+          <Tab name="Questions">
+            <div class="py-4 text-center text-muted">
+              No questions yet. Product Q&amp;A will be available soon.
+            </div>
+          </Tab>
+        </Tabs>
+      </div>
+
+      <template v-if="bestSellers.length > 0">
+        <h2 class="text-center text_theme mt-5">You May Also Like</h2>
+        <div class="divider_line mb-4"></div>
+        <div class="col-12">
+          <Carousel :loop="true" :responsive="{ 0: { items: 1, nav: false }, 768: { items: 2 }, 992: { items: 3 } }">
+            <div v-for="pr in bestSellers" :key="pr.id" class="p-2">
+              <ProductComponent :value="pr" />
+            </div>
+          </Carousel>
+        </div>
+      </template>
+    </div>
+  </div>
 </template>
+
 <style scoped>
+.product_gallery_img {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
 .product_cart_section {
-    display: flex;
-}
-
-.product_reviews_section {
-    display: flex;
-    flex-direction: column;
-    align-items: end;
-}
-
-.product_reviews_stars {
-    position: relative;
-    height: 20px;
-}
-
-.product_reviews_stars img {
-    vertical-align: top;
-}
-
-.product_reviews_stars img.active {
-    position: absolute;
-    left: 0;
-    width: 75%;
-    object-fit: none;
-    object-position: left;
-    height: 100%;
-    top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
 }
 
 .product_boxs_section {
-    display: flex;
-    width: 100%;
-    justify-content: space-between;
-    margin-top: 25px;
-    gap: 15px;
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  margin-top: 25px;
+  gap: 12px;
 }
 
-.product_boxs_section>div {
-    padding: 10px;
-    padding-left: 15px;
-    border: 1px dashed rgba(0, 0, 0, .5);
-    display: flex;
-    align-items: center;
-    gap: 15px;
-}
-
-.comment_outer {
-    display: flex;
-}
-
-.comment_picture {
-    width: 20%;
-    text-align: center;
-}
-
-.comment_picture>img {
-    aspect-ratio: 1;
-    object-fit: cover;
-    width: 50%;
-    border-radius: 100%;
-}
-
-.comment_inner {
-    width: 80%;
-}
-
-.comment_meta_outer {
-    display: flex;
-    column-gap: 25px;
-}
-
-.comment_text {
-    padding: 15px 35px;
-    margin-top: 15px;
-    border-radius: 15px;
-
-}
-
-.comment_like_dislike {
-    padding: 10px;
-}
-
-.comment_like_dislike>button {
-    --bs-btn-border-width: 0;
-}
-
-.comment_outer {
-    border-top: 1px solid var(--sixth-color);
-    padding-top: 40px;
-    padding-bottom: 24px;
-}
-
-.comment_outer:first-child {
-    padding-top: 0px;
-    border-top: none;
-}
-
-.question_text {
-    padding: 15px;
-    margin-bottom: 10px;
-}
-
-.question_meta {
-    margin-bottom: 10px;
-}
-
-.question_answer {
-    background-color: var(--fifth-color);
-    padding: 10px;
-    margin-bottom: 10px;
-}
-
-.question {
-    border-top: 1px solid var(--sixth-color);
-    padding-top: 24px;
-    padding-bottom: 24px;
-}
-
-.question:first-child {
-    border-top: none;
-    padding-top: 0px;
+.product_boxs_section > div {
+  padding: 10px 14px;
+  border: 1px dashed rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  flex: 1;
 }
 
 .product_buttons_section {
-    display: flex;
-    width: 100%;
-    column-gap: 25px;
+  display: flex;
+  width: 100%;
+  column-gap: 20px;
 }
 
-.save_btn_outer {
-    position: relative;
+.save_btn_outer,
+.share_btn_outer {
+  position: relative;
 }
 
 .save_btn_dropdown {
-    position: absolute;
-    background-color: white;
-    width: 250px;
-    padding: 15px;
-    right: calc(-50% - 22px);
-    margin-top: 10px;
+  position: absolute;
+  background-color: white;
+  width: 260px;
+  padding: 15px;
+  left: 0;
+  margin-top: 8px;
+  z-index: 50;
+  border-radius: 6px;
 }
 
 .save_btn_dropdown ul {
-    list-style-type: none;
-    padding: 0;
-    margin-bottom: 0;
+  list-style-type: none;
+  padding: 0;
+  margin: 0;
 }
 
 .save_btn_dropdown ul button {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-}
-
-.share_btn_outer {
-    position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .share_btn_dropdown {
-    position: absolute;
-    display: flex;
-    justify-content: space-between;
-    background-color: white;
-    padding: 5px;
-    column-gap: 5px;
-    left: calc(-50% + 20px);
-    border-radius: 25px;
-    margin-top: 10px;
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  background-color: white;
+  padding: 6px;
+  column-gap: 6px;
+  left: 0;
+  border-radius: 30px;
+  margin-top: 8px;
+  z-index: 50;
 }
 
-.share_btn_dropdown>a {
-    border: 1px solid var(--first-color);
-    border-radius: 50%;
-    width: 50px;
-    height: 50px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: 0.3s;
-    color: var(--first-color);
+.share_circle_btn {
+  border: 1px solid var(--first-color);
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: 0.25s;
+  color: var(--first-color);
+  background: white;
+  cursor: pointer;
 }
 
-.share_btn_dropdown>a:hover {
-    background: black;
-    color: white;
-    border-color: black;
+.share_circle_btn:hover {
+  background: var(--first-color);
+  color: white;
 }
 
 @media (max-width: 768px) {
-
-    .comment_meta_outer,
-    .product_boxs_section {
-        flex-direction: column;
-    }
+  .product_boxs_section {
+    flex-direction: column;
+  }
 }
 </style>
-<script>
-export default {
-    data: () => {
-        return {
-            productCartCount: 1,
-            selectedVariation: {},
-            errors:{},
-            product: {
-                images: [],
-                name: "",
-                description: "",
-                price: "",
-                variation: [{id:"", name: "", value: [""] }]
-            },
-            products: [
-                new ProductComponentValue({ image: ["http://img.sarowa36.com.tr/woman1.png"], name: "Regular Fit Long Sleeve Top", price: "38.99", star: "5.0" }),
-                new ProductComponentValue({ image: ["http://img.sarowa36.com.tr/woman2.png"], name: "Black Crop Tailored Jacket", price: "62.99", star: "4.3" }),
-                new ProductComponentValue({ image: ["http://img.sarowa36.com.tr/woman3.png"], name: "Textured Sunset Shirt", price: "49.99", star: "5.0" })],
-            toast: useToast(),
-            showListDropdown: false,
-            showShareDropdown: false,
-            cartStore: useCartStore(),
-            loginStore: useLoginStore(),
-            categoryStore:useCategoryStore(),
-        }
-    },
-    beforeMount() {
-        this.getProduct()
-    },
-    methods: {
-        async getProduct() {
-            var res = await axios.get("Anonym/Product/Get", { params: { id: this.$route.params.id } })
-            if (res.isSuccess) {
-                this.product = res.data;
-                this.productCartCount = this.cartStore.items.filter(x => x.productId == this.product.id)[0]?.quantity ?? 1;
-            }
-        },
-        async getProducts() {
-            var res = await axios.get("Anonym/Product/GetList", { params: { id: this.$route.params.id } })
-            if (res.isSuccess) {
-                this.products = res.data;
-            }
-        },
-        async addToCart() {
-            var res = await this.cartStore.addOrUpdate(this.product.id, this.productCartCount,this.selectedVariation);
-            if (res.isSuccess) {
-                this.cartStore.loadCart();
-                this.toast.success("Your request was successful");
-            }
-        },
-        toggleShowListDropdown() {
-            this.showListDropdown = !this.showListDropdown;
-        },
-        toggleShowShareDropdown() {
-            this.showShareDropdown = !this.showShareDropdown;
-        },
-    },
-    computed:{
-        breadcrumbList(){
-            return this.categoryStore.parentCategories(this.product.categoryId).map(x=>new BreadcrumbValue({text:x.name,link:{name:router_names.shop,params:{category:x.id}}})).concat([new BreadcrumbValue({text:this.product.name})])
-        }
-    }
-}
-</script>

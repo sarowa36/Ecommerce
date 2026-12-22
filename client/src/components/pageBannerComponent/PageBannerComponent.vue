@@ -1,12 +1,18 @@
-<script setup>
-const props=defineProps({
-  img:{
-    type:String,
-    default:"/123.svg"
-  },
-  title:String,
-  breadcrumbList:[]
-})
+<script setup lang="ts">
+import type { BreadcrumbValue } from './BreadcrumbValue'
+
+withDefaults(
+  defineProps<{
+    img?: string
+    title?: string
+    breadcrumbList?: BreadcrumbValue[]
+  }>(),
+  {
+    img: '/123.svg',
+    title: '',
+    breadcrumbList: () => []
+  }
+)
 </script>
 <template>
     <section class="text-center position-relative">

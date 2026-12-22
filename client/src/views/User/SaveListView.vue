@@ -1,121 +1,176 @@
-<script setup>
-import { DashboardLayout } from "@/components/dashboard/"
-import { router_names } from "@/router";
-import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome"
-import axios from "axios";
-import { useToast } from "vue-toastification";
-import { VDialog, VCard, VCardText, VSpacer, VCardActions, VBtn } from "vuetify/components";
-import TextBox from "@/components/TextBox.vue";
-import { CustomerSaveValue } from "@/components/customerSaveComponent";
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import { useToast } from 'vue-toastification'
+import { VDialog, VCard, VCardText, VSpacer, VCardActions, VBtn } from 'vuetify/components'
+import { DashboardLayout } from '@/components/dashboard'
+import { CustomerSaveComponent } from '@/components/customerSaveComponent'
+import TextBox from '@/components/TextBox.vue'
+import { customerSaveService } from '@/services'
+import { useUiStore } from '@/stores/uiStore'
+import type { ApiErrorMap, CustomerSave } from '@/types'
+
+const toast = useToast()
+const uiStore = useUiStore()
+
+const lists = ref<CustomerSave[]>([])
+const showCreateDialog = ref(false)
+const showEditDialog = ref(false)
+const showDeleteDialog = ref(false)
+
+const createName = ref('')
+const createErrors = ref<ApiErrorMap>({})
+
+const editingList = ref<CustomerSave | null>(null)
+const editName = ref('')
+const editErrors = ref<ApiErrorMap>({})
+
+const deletingList = ref<CustomerSave | null>(null)
+
+const loadLists = async () => {
+  const response = await customerSaveService.getList()
+  if (response.isSuccess && Array.isArray(response.data)) {
+    lists.value = response.data
+  }
+}
+
+const openCreateDialog = () => {
+  createName.value = ''
+  createErrors.value = {}
+  showCreateDialog.value = true
+}
+
+const createList = async () => {
+  createErrors.value = {}
+  const response = await customerSaveService.create({ name: createName.value })
+  if (response.isSuccess) {
+    toast.success('List created successfully.')
+    showCreateDialog.value = false
+    await loadLists()
+  } else {
+    createErrors.value = response.data || {}
+  }
+}
+
+const openEditDialog = (save: CustomerSave) => {
+  editingList.value = save
+  editName.value = save.name
+  editErrors.value = {}
+  showEditDialog.value = true
+}
+
+const updateList = async () => {
+  if (!editingList.value) return
+  editErrors.value = {}
+  const response = await customerSaveService.update({
+    id: editingList.value.id,
+    name: editName.value
+  })
+  if (response.isSuccess) {
+    toast.success('List updated successfully.')
+    showEditDialog.value = false
+    await loadLists()
+  } else {
+    editErrors.value = response.data || {}
+  }
+}
+
+const openDeleteDialog = (save: CustomerSave) => {
+  deletingList.value = save
+  showDeleteDialog.value = true
+}
+
+const confirmDeleteList = async () => {
+  if (!deletingList.value) return
+  const response = await customerSaveService.remove(deletingList.value.id)
+  if (response.isSuccess) {
+    toast.success('List deleted successfully.')
+    showDeleteDialog.value = false
+    await loadLists()
+  }
+}
+
+onMounted(loadLists)
 </script>
+
 <template>
-    <DashboardLayout>
-        <div class="row ps-3">
-            <div class="col-12 text-right pt-5 pb-3">
-                <button class="btn btn-outline-primary" click="CreateAddress"
-                    @click="() => showCreateListDialog = true">Create List <FontAwesomeIcon class="ms-1" icon="plus">
-                    </FontAwesomeIcon></button>
-            </div>
-            <div class="col-md-6 savelist_item theme_border">
-                <div class="savelist_top d-flex justify-content-between align-items-center">
-                    <RouterLink class="h5 savelist_title m-0" :to="{ name: router_names.user_save }">Meine List
-                    </RouterLink>
-                    <div class="savelist_action_buttons">
-                        <!-- <button class="btn btn-outline-primary" >
-                            <FontAwesomeIcon icon="pencil"></FontAwesomeIcon>
-                        </button>
-                        <button class="btn btn-outline-primary" >
-                            <FontAwesomeIcon icon="trash"></FontAwesomeIcon>
-                        </button> -->
-                    </div>
-                </div>
-                <div class="savelist_products d-flex">
-                    <img src="/Admin/Product/ffcab2c3-8d8f-4695-bf83-e1ce3a372e6a/seashell.webp"
-                        class="savelist_product" alt="">
-                    <img src="/Admin/Product/ffcab2c3-8d8f-4695-bf83-e1ce3a372e6a/seashell.webp"
-                        class="savelist_product" alt="">
-                    <img src="/Admin/Product/ffcab2c3-8d8f-4695-bf83-e1ce3a372e6a/seashell.webp"
-                        class="savelist_product" alt="">
-                    <div class="savelist_product">
-                        <FontAwesomeIcon icon="bars"></FontAwesomeIcon>
-                    </div>
-                </div>
-            </div>
+  <DashboardLayout>
+    <div class="ps-lg-3 pt-4">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div>
+          <h2 class="text_theme mb-1">My Saved Lists</h2>
+          <p class="text-muted mb-0">Organize your favorite products into custom collections.</p>
         </div>
-    </DashboardLayout>
-    <v-dialog :modelValue="showCreateListDialog" width="500" @update:modelValue="(val) => showCreateListDialog = val">
-        <v-card title="Create new list">
-            <VSpacer></VSpacer>
-            <text-box class="me-3 ms-3" placeholder="List Name" v-model="createListForm.name"
-                :error-message="errors.createListForm?.name"></text-box>
-            <v-card-actions>
-                <v-spacer></v-spacer>
-                <v-btn text="Cancel" @click="() => showCreateListDialog = false"></v-btn>
-                <v-btn text="Create" color="red" @click="createList" :loading="isLoading"></v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+        <button type="button" class="btn btn-outline-primary" @click="openCreateDialog">
+          <FontAwesomeIcon icon="plus" class="me-2" />Create List
+        </button>
+      </div>
+
+      <div v-if="lists.length === 0 && !uiStore.isLoading" class="theme_border bg-white p-5 text-center">
+        <FontAwesomeIcon icon="bookmark" class="fs-1 text_theme mb-3" />
+        <h5 class="text_theme">No saved lists yet</h5>
+        <p class="text-muted mb-3">Create your first list to start bookmarking products you love.</p>
+        <button type="button" class="btn btn-primary" @click="openCreateDialog">Create Your First List</button>
+      </div>
+
+      <div v-else class="row g-3">
+        <div v-for="save in lists" :key="save.id" class="col-md-6">
+          <CustomerSaveComponent
+            :value="save"
+            @edit="openEditDialog"
+            @delete="openDeleteDialog"
+          />
+        </div>
+      </div>
+    </div>
+  </DashboardLayout>
+
+  <v-dialog v-model="showCreateDialog" width="480">
+    <v-card title="Create New List">
+      <v-card-text>
+        <TextBox
+          v-model="createName"
+          placeholder="List Name"
+          :errorMessage="createErrors.name"
+          @pressEnter="createList"
+        />
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn text="Cancel" @click="showCreateDialog = false" />
+        <v-btn text="Create" color="primary" :loading="uiStore.isLoading" @click="createList" />
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <v-dialog v-model="showEditDialog" width="480">
+    <v-card title="Rename List">
+      <v-card-text>
+        <TextBox
+          v-model="editName"
+          placeholder="List Name"
+          :errorMessage="editErrors.name"
+          @pressEnter="updateList"
+        />
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn text="Cancel" @click="showEditDialog = false" />
+        <v-btn text="Save" color="primary" :loading="uiStore.isLoading" @click="updateList" />
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <v-dialog v-model="showDeleteDialog" width="460">
+    <v-card title="Delete List">
+      <v-card-text>
+        Are you sure you want to permanently delete <strong>{{ deletingList?.name }}</strong>?
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn text="Cancel" @click="showDeleteDialog = false" />
+        <v-btn text="Delete" color="red" :loading="uiStore.isLoading" @click="confirmDeleteList" />
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
-<style scoped>
-.savelist_action_buttons>button:first-child {
-    margin-right: 6px;
-}
-
-.savelist_item {
-    padding: 15px 25px;
-}
-
-.savelist_products {
-    margin-top: 15px;
-    display: flex;
-    column-gap: 10px;
-}
-
-.savelist_product {
-    width: 100%;
-    aspect-ratio: 1;
-    border: 1px solid color-mix(in srgb, var(--first-color) 25%, transparent);
-    border-radius: 5px;
-}
-
-div.savelist_product {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-div.savelist_product>svg {
-    font-size: 24px;
-}
-</style>
-<script>
-export default {
-    data() {
-        return {
-            showCreateListDialog: false,
-            toast: useToast(),
-            createListForm: {
-                name: ""
-            },
-            values:[new CustomerSaveValue()],
-            errors: {}
-        }
-    },
-   async mounted(){
-    this.values=[];
-    var response=await axios.get("User/CustomerSave/Getlist")
-    },
-    methods: {
-        async createList() {
-            var response = await axios.postForm("User/CustomerSave/Create", this.createListForm);
-            if (response.isSuccess){
-                this.toast.success("Your request is successed")
-                this.createListForm.name="";
-            this.showCreateListDialog = false;
-            }
-            else
-                this.errors.createListForm = response.data;
-        }
-    }
-}
-</script>

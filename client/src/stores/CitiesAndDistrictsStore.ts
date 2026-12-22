@@ -1,43 +1,52 @@
-import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import axios from 'axios'
 
-class City {
-    id: number;
-    name: string;
-    districts: Array<District>;
-    constructor(p: City | null) {
-        if (p)
-            Object.assign(this, p);
-    }
-}
-class District {
-    id: number;
-    name: string;
+export interface District {
+  id: number
+  name: string
 }
 
+export class City {
+  id: number = 0
+  name: string = ''
+  districts: Array<District> = []
+
+  constructor(p?: Partial<City> | null) {
+    if (p) Object.assign(this, p)
+  }
+}
+
+let loadingPromise: Promise<void> | null = null
+
 const useCitiesAndDistrictsStore = defineStore('citiesAndDistrictsStore', {
-    state: () => {
-        return {
-            values: Array<City>()
-        }
+  state: () => ({
+    values: new Array<City>(),
+    isLoaded: false
+  }),
+  actions: {
+    async ensureLoaded() {
+      if (this.isLoaded) return
+      if (!loadingPromise) {
+        loadingPromise = this.loadCitiesAndDistricts().finally(() => {
+          loadingPromise = null
+        })
+      }
+      await loadingPromise
     },
-    actions: {
-        async loadCitiesAndDistricts() {
-            var response = await axios.get("/CitiesAndDistricts.json", { baseURL: "" })
-            if (response.isSuccess) {
-                response.data.forEach(element => {
-                    this.values.push(new City(element))
-                });
-            }
-        },
-        getCity(id:number): City {
-            return this.values.filter(x => x.id == id)[0];
-        },
-        getDistrict(cityId:number,districtId:number): District {
-            return this.values.filter(x => x.id == cityId)[0].districts.filter(x=>x.id==districtId)[0];
-        }
+    async loadCitiesAndDistricts() {
+      const response = await axios.get<City[]>('/CitiesAndDistricts.json', { baseURL: '' })
+      if (response.isSuccess && Array.isArray(response.data)) {
+        this.values = response.data.map((element) => new City(element))
+        this.isLoaded = true
+      }
+    },
+    getCity(id: number): City | undefined {
+      return this.values.find((x) => x.id === id)
+    },
+    getDistrict(cityId: number, districtId: number): District | undefined {
+      return this.getCity(cityId)?.districts.find((x) => x.id === districtId)
     }
+  }
 })
 
 export { useCitiesAndDistrictsStore }

@@ -11,8 +11,7 @@
     <identity-page-layout img="/registerimage.svg">
 
         <template v-if="registerIsSuccess">
-            <div class="font_roboto_mono">Kayıt işleminiz başarılı. Lütfen eposta adresinize gönderilen linke tıklayarak
-                hesabınızı onaylayınız.</div>
+            <div class="font_roboto_mono">Registration successful! Please check your email and click the confirmation link to activate your account.</div>
         </template>
         <template v-else>
             <h4 class="col-12 text-center font_roboto_mono text_theme">Register</h4>

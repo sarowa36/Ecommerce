@@ -1,337 +1,234 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+
+interface ResponsiveConfig {
+  items?: number
+  nav?: boolean
+}
+
+const props = withDefaults(
+  defineProps<{
+    items?: number
+    nav?: boolean
+    dots?: boolean
+    loop?: boolean
+    responsive?: Record<number, ResponsiveConfig>
+  }>(),
+  {
+    items: 3,
+    nav: true,
+    dots: true,
+    loop: false,
+    responsive: undefined
+  }
+)
+
+const trackRef = ref<HTMLElement | null>(null)
+const windowWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1200)
+const currentPage = ref(0)
+const totalSlides = ref(0)
+
+const handleResize = () => {
+  windowWidth.value = window.innerWidth
+  updateSlideCount()
+}
+
+const activeConfig = computed<ResponsiveConfig>(() => {
+  if (!props.responsive) {
+    return { items: props.items, nav: props.nav }
+  }
+  const breakpoints = Object.keys(props.responsive)
+    .map(Number)
+    .sort((a, b) => a - b)
+
+  let matched: ResponsiveConfig = { items: props.items, nav: props.nav }
+  for (const bp of breakpoints) {
+    if (windowWidth.value >= bp) {
+      matched = { ...matched, ...props.responsive[bp] }
+    }
+  }
+  return matched
+})
+
+const visibleItems = computed(() => Math.max(1, activeConfig.value.items ?? props.items))
+const showNav = computed(() => (activeConfig.value.nav ?? props.nav) && totalPages.value > 1)
+const totalPages = computed(() => Math.max(1, Math.ceil(totalSlides.value / visibleItems.value)))
+
+const updateSlideCount = () => {
+  if (!trackRef.value) return
+  totalSlides.value = trackRef.value.children.length
+}
+
+const scrollToPage = (pageIndex: number) => {
+  if (!trackRef.value) return
+  let target = pageIndex
+  if (props.loop) {
+    if (target < 0) target = totalPages.value - 1
+    else if (target >= totalPages.value) target = 0
+  } else {
+    target = Math.max(0, Math.min(totalPages.value - 1, target))
+  }
+  currentPage.value = target
+  const pageWidth = trackRef.value.clientWidth
+  trackRef.value.scrollTo({
+    left: target * pageWidth,
+    behavior: 'smooth'
+  })
+}
+
+const handleScroll = () => {
+  if (!trackRef.value || trackRef.value.clientWidth === 0) return
+  currentPage.value = Math.round(trackRef.value.scrollLeft / trackRef.value.clientWidth)
+}
+
+let observer: MutationObserver | null = null
+
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+  updateSlideCount()
+  if (trackRef.value) {
+    observer = new MutationObserver(updateSlideCount)
+    observer.observe(trackRef.value, { childList: true })
+  }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
+  observer?.disconnect()
+})
+</script>
+
 <template>
-    <div>
-      <span v-show="showPrev" :id="prevHandler">
-        <slot name="prev" />
-      </span>
-      <div :id="elementHandle" :class="['owl-carousel', 'owl-theme']">
-        <slot />
-      </div>
-      <span v-show="showNext" :id="nextHandler">
-        <slot name="next" />
-      </span>
+  <div class="vue_carousel">
+    <button
+      v-if="showNav"
+      type="button"
+      class="carousel_arrow carousel_arrow_prev"
+      aria-label="Previous"
+      :disabled="!loop && currentPage === 0"
+      @click="scrollToPage(currentPage - 1)"
+    >
+      <FontAwesomeIcon icon="chevron-left" />
+    </button>
+
+    <div
+      ref="trackRef"
+      class="carousel_track"
+      :style="{ '--carousel-items': visibleItems }"
+      @scroll.passive="handleScroll"
+    >
+      <slot />
     </div>
-  </template>
-  <script>
-  import 'owl.carousel/dist/assets/owl.carousel.css';
-  import 'owl.carousel/dist/assets/owl.theme.default.css';
-  
-  const events =[
-  'initialize',
-  'initialized',
-  'resize',
-  'resized',
-  'refresh',
-  'refreshed',
-  'update',
-  'updated',
-  'drag',
-  'dragged',
-  'translate',
-  'translated',
-  'to',
-  'changed',
-];
-  
-  export default {
-    name: 'VOwlCarousel',
-    props: {
-      items: {
-        type: Number,
-        default: 3,
-      },
-      margin: {
-        type: Number,
-        default: 0,
-      },
-      loop: {
-        type: Boolean,
-        default: false,
-      },
-      center: {
-        type: Boolean,
-        default: false,
-      },
-      mouseDrag: {
-        type: Boolean,
-        default: true,
-      },
-      touchDrag: {
-        type: Boolean,
-        default: true,
-      },
-      pullDrag: {
-        type: Boolean,
-        default: true,
-      },
-      freeDrag: {
-        type: Boolean,
-        default: false,
-      },
-      stagePadding: {
-        type: Number,
-        default: 0,
-      },
-      merge: {
-        type: Boolean,
-        default: false,
-      },
-      mergeFit: {
-        type: Boolean,
-        default: false,
-      },
-      autoWidth: {
-        type: Boolean,
-        default: false,
-      },
-      startPosition: {
-        type: Number,
-        default: 0,
-      },
-      uRLhashListener: {
-        type: Boolean,
-        default: false,
-      },
-      nav: {
-        type: Boolean,
-        default: true,
-      },
-      rewind: {
-        type: Boolean,
-        default: true,
-      },
-      navText: {
-        type: Array,
-        default: () => ['prev','next'],
-      },
-      navElement: {
-        type: String,
-        default: 'div',
-      },
-      slideBy: {
-        type: [Number, String],
-        default: 1,
-      },
-      slideTransition: {
-        type: String,
-        default: '',
-      },
-      dots: {
-        type: Boolean,
-        default: true,
-      },
-      dotsEach: {
-        type: [Number, Boolean],
-        default: false,
-      },
-      dotsData: {
-        type: Boolean,
-        default: false,
-      },
-      lazyLoad: {
-        type: Boolean,
-        default: false,
-      },
-      lazyLoadEager: {
-        type: Number,
-        default: 0,
-      },
-      autoplay: {
-        type: Boolean,
-        default: false,
-      },
-      autoplaySpeed: {
-        type: Boolean,
-        default: false,
-      },
-      autoplayTimeout: {
-        type: Number,
-        default: 5000,
-      },
-      autoplayHoverPause: {
-        type: Boolean,
-        default: false,
-      },
-      smartSpeed: {
-        type: Number,
-        default: 250,
-      },
-      fluidSpeed: {
-        type: [Number, Boolean],
-        default: false,
-      },
-      navSpeed: {
-        type: [Number, Boolean],
-        default: false,
-      },
-      dragEndSpeed: {
-        type: [Number, Boolean],
-        default: false,
-      },
-      callbacks: {
-        type: Boolean,
-        default: true,
-      },
-      responsive: {
-        type: Object,
-        default: () => {},
-      },
-      responsiveRefreshRate: {
-        type: Number,
-        default: 200,
-      },
-      video: {
-        type: Boolean,
-        default: false,
-      },
-      videoHeight: {
-        type: [Number, Boolean],
-        default: false,
-      },
-      videoWidth: {
-        type: [Number, Boolean],
-        default: false,
-      },
-      animateOut: {
-        type: [String, Boolean],
-        default: false,
-      },
-      animateIn: {
-        type: [String, Boolean],
-        default: false,
-      },
-      fallbackEasing: {
-        type: String,
-        default: 'swing',
-      },
-      info: {
-        type: Function,
-        default: () => {},
-      },
-      itemElement: {
-        type: String,
-        default: 'div',
-      },
-      stageElement: {
-        type: String,
-        default: 'div',
-      },
-      navContainer: {
-        type: [String, Boolean],
-        default: false,
-      },
-      dotsContainer: {
-        type: [String, Boolean],
-        default: false,
-      },
-      checkVisible: {
-        type: Boolean,
-        default: true,
-      },
-    },
-    data: function() {
-      return {
-        showPrev: false,
-        showNext: true,
-  
-        prevHandler: 'carousel_prev_' + this.generateUniqueId(),
-        elementHandle: 'carousel_' + this.generateUniqueId(),
-        nextHandler: 'carousel_next_' + this.generateUniqueId(),
-      };
-    },
-  
-    mounted: async function() {
-      const owl = $('#' + this.elementHandle).owlCarousel({
-        items: this.items,
-        margin: this.margin,
-        loop: this.loop,
-        center: this.center,
-        mouseDrag: this.mouseDrag,
-        touchDrag: this.touchDrag,
-        pullDrag: this.pullDrag,
-        freeDrag: this.freeDrag,
-        stagePadding: this.stagePadding,
-        merge: this.merge,
-        mergeFit: this.mergeFit,
-        autoWidth: this.autoWidth,
-        startPosition: this.startPosition,
-        uRLhashListener: this.uRLhashListener,
-        nav: this.nav,
-        rewind: this.rewind,
-        navText: this.navText,
-        navElement: this.navElement,
-        slideBy: this.slideBy,
-        slideTransition: this.slideTransition,
-        dots: this.dots,
-        dotsEach: this.dotsEach,
-        dotsData: this.dotsData,
-        lazyLoad: this.lazyLoad,
-        lazyLoadEager: this.lazyLoadEager,
-        autoplay: this.autoplay,
-        autoplaySpeed: this.autoplaySpeed,
-        autoplayTimeout: this.autoplayTimeout,
-        autoplayHoverPause: this.autoplayHoverPause,
-        smartSpeed: this.smartSpeed,
-        fluidSpeed: this.fluidSpeed,
-        navSpeed: this.navSpeed,
-        dragEndSpeed: this.dragEndSpeed,
-        callbacks: this.callbacks,
-        responsive: this.responsive,
-        responsiveRefreshRate: this.responsiveRefreshRate,
-        video: this.video,
-        videoHeight: this.videoHeight,
-        videoWidth: this.videoWidth,
-        animateOut: this.animateOut,
-        animateIn: this.animateIn,
-        fallbackEasing: this.fallbackEasing,
-        info: this.info,
-        itemElement: this.itemElement,
-        stageElement: this.stageElement,
-        navContainer: this.navContainer,
-        dotsContainer: this.dotsContainer,
-        checkVisible: this.checkVisible,
-      });
-  
-      $('#' + this.prevHandler).click(function() {
-        owl.trigger('prev.owl.carousel');
-      });
-  
-      $('#' + this.nextHandler).click(function() {
-        owl.trigger('next.owl.carousel');
-      });
-  
-      events.forEach((eventName) => {
-        owl.on(`${eventName}.owl.carousel`, (event) => {
-          this.$emit(eventName, event);
-        });
-      });
-  
-      if (!this.loop) {
-        owl.on('changed.owl.carousel', (event) => {
-          // start
-          if (event.item.index === 0) {
-            this.showPrev = false;
-            this.showNext = true;
-          } else {
-            const currnetel = Math.floor(event.item.index + event.page.size);
-            // last
-            if (currnetel === event.item.count) {
-              this.showPrev = true;
-              this.showNext = false;
-            } else {
-              this.showPrev = true;
-              this.showNext = true;
-            }
-          }
-        });
-      }
-    },
-  
-    methods: {
-      generateUniqueId() {
-        return Math.random().toString(36).substring(2, 15);
-      },
-    },
-  };
-  
-  </script>
-  
+
+    <button
+      v-if="showNav"
+      type="button"
+      class="carousel_arrow carousel_arrow_next"
+      aria-label="Next"
+      :disabled="!loop && currentPage >= totalPages - 1"
+      @click="scrollToPage(currentPage + 1)"
+    >
+      <FontAwesomeIcon icon="chevron-right" />
+    </button>
+
+    <div v-if="dots && totalPages > 1" class="carousel_dots">
+      <button
+        v-for="page in totalPages"
+        :key="page"
+        type="button"
+        class="carousel_dot"
+        :class="{ active: currentPage === page - 1 }"
+        :aria-label="`Go to slide ${page}`"
+        @click="scrollToPage(page - 1)"
+      />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.vue_carousel {
+  position: relative;
+  width: 100%;
+}
+
+.carousel_track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.carousel_track::-webkit-scrollbar {
+  display: none;
+}
+
+.carousel_track :deep(> *) {
+  flex: 0 0 calc(100% / var(--carousel-items, 1));
+  max-width: calc(100% / var(--carousel-items, 1));
+  scroll-snap-align: start;
+  box-sizing: border-box;
+}
+
+.carousel_arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--first-color) 30%, transparent);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--first-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  transition: 0.2s;
+}
+
+.carousel_arrow:hover:not(:disabled) {
+  background: var(--first-color);
+  color: var(--white-color);
+}
+
+.carousel_arrow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.carousel_arrow_prev {
+  left: 8px;
+}
+
+.carousel_arrow_next {
+  right: 8px;
+}
+
+.carousel_dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.carousel_dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: color-mix(in srgb, var(--first-color) 28%, transparent);
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.carousel_dot.active {
+  background: var(--first-color);
+  transform: scale(1.15);
+}
+</style>

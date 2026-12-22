@@ -1,79 +1,80 @@
 import { defineStore } from 'pinia'
-import axios, { type AxiosResponse } from 'axios'
-import { useLoginStore } from './LoginStore';
+import type { AxiosResponse } from 'axios'
+import { cartService } from '@/services'
+import { useLoginStore } from './LoginStore'
+import type { CartItemDto, SelectedProductVariation } from '@/types'
 
-class SelectedVariation{
-  id:string="";
-  name:string="";
-  value:string="";
-  constructor(p?: CartItem) {
-    Object.assign(this, p);
+class SelectedVariation implements SelectedProductVariation {
+  id: string = ''
+  name: string = ''
+  value: string = ''
+  constructor(p?: Partial<SelectedProductVariation>) {
+    if (p) Object.assign(this, p)
   }
 }
+
 class CartItem {
-  id:number=0;
-  productId: number = 0;
-  productImage: string = "";
-  productName: string = "";
-  productPrice: number = 0;
-  quantity: number = 0;
-  variation:Array<SelectedVariation>=[];
-  constructor(p?: CartItem) {
-    Object.assign(this, p);
+  id: number | string = 0
+  productId: number = 0
+  productImage: string = ''
+  productName: string = ''
+  productPrice: number = 0
+  quantity: number = 0
+  variation: Array<SelectedVariation> = []
+
+  constructor(p?: Partial<CartItemDto>) {
+    if (p) {
+      Object.assign(this, p)
+      const rawVariations = p.variation ?? p.selectedVariation ?? []
+      this.variation = rawVariations.map((v) => new SelectedVariation(v))
+    }
   }
 }
+
 const useCartStore = defineStore('cart', {
-  state: () => {
-    return {
-      items: new Array<CartItem>()
+  state: () => ({
+    items: new Array<CartItem>()
+  }),
+  getters: {
+    totalItemCount(state): number {
+      return state.items.reduce((sum, item) => sum + item.quantity, 0)
+    },
+    subtotal(state): number {
+      return state.items.reduce((sum, item) => sum + item.quantity * item.productPrice, 0)
     }
   },
   actions: {
     async loadCart() {
-      const loginStore = useLoginStore();
-      let res: AxiosResponse<any, any>;
-      if (loginStore.isLogged) {
-        res = await axios.get('User/ShoppingCart/GetList');
-      }
-      else {
-        res = await axios.get('Anonym/ShoppingCart/GetList');
-      }
-      this.items = new Array<CartItem>();
-      if (res.isSuccess && res.data.length>0) {
-        res.data.forEach((element: object) => {
-          this.items.push(new CartItem(element));
-        });
+      const loginStore = useLoginStore()
+      const res = await cartService.getList(loginStore.isLogged)
+      this.items = new Array<CartItem>()
+      if (res.isSuccess && Array.isArray(res.data)) {
+        res.data.forEach((element) => {
+          this.items.push(new CartItem(element))
+        })
       }
     },
-    async addOrUpdate(productId: number, quantity: number,variation:object): Promise<AxiosResponse<any,any>> {
-      const loginStore = useLoginStore();
-      let path = "";
-      if (loginStore.isLogged)
-        path = "User/ShoppingCart/AddOrUpdate";
-      else
-        path = "Anonym/ShoppingCart/AddOrUpdate";
-      return await axios.postForm(path, { productId, quantity,variation });
+    async addOrUpdate(
+      productId: number | string,
+      quantity: number,
+      variation: Record<string, string>
+    ): Promise<AxiosResponse<any, any>> {
+      const loginStore = useLoginStore()
+      return await cartService.addOrUpdate(loginStore.isLogged, productId, quantity, variation)
     },
-    async updateQuantity(cartId: number, quantity: number): Promise<AxiosResponse<any,any>> {
-      const loginStore = useLoginStore();
-      let path = "";
-      if (loginStore.isLogged)
-        path = "User/ShoppingCart/UpdateQuantity";
-      else
-        path = "Anonym/ShoppingCart/UpdateQuantity";
-      return await axios.postForm(path, { cartId, quantity });
+    async updateQuantity(
+      cartId: number | string,
+      quantity: number
+    ): Promise<AxiosResponse<any, any>> {
+      const loginStore = useLoginStore()
+      return await cartService.updateQuantity(loginStore.isLogged, cartId, quantity)
     },
-    async delete(cartId: number): Promise<AxiosResponse<any,any>> {
-      const loginStore = useLoginStore();
-      let path = "";
-      if (loginStore.isLogged)
-        path = "User/ShoppingCart/Delete";
-      else
-        path = "Anonym/ShoppingCart/Delete";
-      return await axios.postForm(path, { cartId });
-    },
+    async delete(cartId: number | string): Promise<AxiosResponse<any, any>> {
+      const loginStore = useLoginStore()
+      return await cartService.remove(loginStore.isLogged, cartId)
+    }
   }
 })
 
-export { CartItem, useCartStore }
-export default useCartStore;
+export { CartItem, SelectedVariation, useCartStore }
+export default useCartStore

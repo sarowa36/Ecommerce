@@ -28,7 +28,7 @@ defineProps({
                 <v-select label="Select City" v-model="value.cityId" :items="citiesAndDistricts.values" item-title="name"
                     item-value="id" @update:modelValue="cityUpdate" :error-messages="errors.cityId"></v-select>
                 <v-select label="Select District" v-model="value.districtId"
-                    :items="value.cityId ? citiesAndDistricts.values[value.cityId - 1].districts : []" item-title="name"
+                    :items="value.cityId ? (citiesAndDistricts.getCity(value.cityId)?.districts ?? []) : []" item-title="name"
                     item-value="id" :disabled="value.cityId == null" :error-messages="errors.districtId"></v-select>
                 <TextBox placeholder="Address Zip" v-model="value.zip" :errorMessage="errors.zip" />
                 <TextBox placeholder="Address Detail" v-model="value.detail" :errorMessage="errors.detail" />
@@ -47,6 +47,9 @@ export default {
             citiesAndDistricts: useCitiesAndDistrictsStore(),
             errors: {}
         }
+    },
+    mounted() {
+        this.citiesAndDistricts.ensureLoaded();
     },
     methods: {
         cityUpdate(val) {

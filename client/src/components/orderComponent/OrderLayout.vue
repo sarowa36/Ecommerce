@@ -54,11 +54,11 @@ defineProps({
                                         }}</strong></span>
                                 </div>
                             </div>
-                            <div class="order_delivery_detail_box mt-3">
+                            <div v-if="value.address" class="order_delivery_detail_box mt-3">
                                 <h5 class="text_theme">Delivery Details</h5>
                                 <strong>{{ value.address.name }}</strong>
-                                <span>{{ citiesAndDistricts.getCity(value.address.cityId).name }}, {{
-                                    citiesAndDistricts.getDistrict(value.address.cityId, value.address.districtId).name }},
+                                <span>{{ citiesAndDistricts.getCity(value.address.cityId)?.name }}, {{
+                                    citiesAndDistricts.getDistrict(value.address.cityId, value.address.districtId)?.name }},
                                     {{ value.address.zip }}</span>
                                 <span>{{ value.address.detail }}</span>
                                 <span v-if="value.cargoCode">Cargo code: {{ value.cargoCode }}</span>
@@ -87,6 +87,9 @@ export default {
             show: false,
             citiesAndDistricts: useCitiesAndDistrictsStore(),
         }
+    },
+    mounted() {
+        this.citiesAndDistricts.ensureLoaded();
     },
     methods: {
         toggleOrder() {

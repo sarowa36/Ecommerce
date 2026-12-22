@@ -1,22 +1,21 @@
+import { createPinia, type Pinia } from 'pinia'
+import type { App } from 'vue'
+import useCartStore from '@/stores/CartStore'
+import { useCategoryStore } from '@/stores/CategoryStore'
+import { useLoginStore } from '@/stores/LoginStore'
 
-import useCartStore from '@/stores/CartStore';
-import { useCategoryStore } from '@/stores/CategoryStore';
-import { useCitiesAndDistrictsStore } from '@/stores/CitiesAndDistrictsStore';
-import { useLoginStore } from '@/stores/LoginStore';
-import { createPinia } from 'pinia';
-import { type App } from 'vue'
+export function createAppPinia(app: App<Element>): Pinia {
+  const pinia = createPinia()
+  app.use(pinia)
+  return pinia
+}
 
-export default async function piniaConfigSetter(app:App<Element>) {
-    const pinia=createPinia();
+export async function hydrateAppStores(pinia: Pinia) {
+  const categoryStore = useCategoryStore(pinia)
+  const loginStore = useLoginStore(pinia)
+  const cartStore = useCartStore(pinia)
 
-    const category=useCategoryStore(pinia);
-
-    const login=useLoginStore(pinia);
-
-    const cart=useCartStore(pinia);
-
-    const cityAndDistricts=useCitiesAndDistrictsStore(pinia);
-
-   await Promise.all([category.load(),login.loadUser(),cart.loadCart(),cityAndDistricts.loadCitiesAndDistricts()])
-    app.use(pinia)
+  // Load auth state before cart so authenticated users always load DB cart instead of cookie cart
+  await Promise.all([categoryStore.load(), loginStore.loadUser()])
+  await cartStore.loadCart()
 }

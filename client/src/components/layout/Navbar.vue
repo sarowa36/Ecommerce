@@ -1,82 +1,153 @@
-<script setup>
-import { RouterLink, RouterView } from 'vue-router'
-import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
-import { useLoginStore } from '../../stores/LoginStore';
-import { useCartStore } from "@/stores/CartStore";
-import { router_names } from "@/router"
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import { useLoginStore } from '@/stores/LoginStore'
+import { useCartStore } from '@/stores/CartStore'
+import { useUiStore } from '@/stores/uiStore'
+import { router_names } from '@/router'
+
+const route = useRoute()
+const loginStore = useLoginStore()
+const cartStore = useCartStore()
+const uiStore = useUiStore()
+
+const isMobileMenuOpen = ref(false)
+const isAccountMenuOpen = ref(false)
+
+watch(
+  () => route.fullPath,
+  () => {
+    isMobileMenuOpen.value = false
+    isAccountMenuOpen.value = false
+  }
+)
 </script>
+
 <template>
   <div class="theme_bg navigation_outer">
     <div class="container">
-      <div class="row navbar pt-4 pb-4">
-        <RouterLink :to="{ name: router_names.home }" class="col-3 col-lg-4 logo">
+      <div class="row navbar pt-4 pb-4 align-items-center">
+        <RouterLink :to="{ name: router_names.home }" class="col-6 col-lg-4 logo">
           Salsha
         </RouterLink>
-        <div class="col-4 d-flex d-lg-none justify-content-end">
-          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navigation"
-            aria-controls="navigation" aria-expanded="false" aria-label="Toggle navigation">
+        <div class="col-6 d-flex d-lg-none justify-content-end align-items-center gap-3">
+          <RouterLink class="nav_link position-relative" :to="{ name: router_names.user_cart }" aria-label="Cart">
+            <FontAwesomeIcon icon="bag-shopping" />
+            <span v-if="cartStore.totalItemCount > 0" class="cart_badge">{{ cartStore.totalItemCount }}</span>
+          </RouterLink>
+          <button
+            class="navbar-toggler"
+            type="button"
+            aria-label="Toggle navigation"
+            :aria-expanded="isMobileMenuOpen"
+            @click="isMobileMenuOpen = !isMobileMenuOpen"
+          >
             <span class="navbar-toggler-icon"></span>
           </button>
         </div>
-        <div :class="'col-lg-8' + ($screen.width > 992 ? '' : ' collapse')" id="navigation">
+
+        <div class="col-lg-8" :class="{ 'd-none d-lg-block': !isMobileMenuOpen }" id="navigation">
           <div class="navigation">
             <RouterLink class="nav_link" :to="{ name: router_names.home }">Home</RouterLink>
             <RouterLink class="nav_link" :to="{ name: router_names.shop }">Shop</RouterLink>
-            <div class="nav_link_with_dropdown nav_links">
-              <a href="#" class="nav_link" @click.prevent>Features</a> <button class="btn" @click="collapseSubmenu">
+            <RouterLink class="nav_link" :to="{ name: router_names.about }">About</RouterLink>
+            <RouterLink class="nav_link" :to="{ name: router_names.contact }">Contact</RouterLink>
+
+            <div class="nav_link_with_dropdown nav_cart d-none d-lg-block">
+              <RouterLink class="nav_link position-relative" :to="{ name: router_names.user_cart }">
+                <FontAwesomeIcon icon="bag-shopping" />
+                <span v-if="cartStore.totalItemCount > 0" class="cart_badge">{{ cartStore.totalItemCount }}</span>
+              </RouterLink>
+              <div class="nav_submenu_outer nav_cart_dropdown">
+                <div class="nav_submenu_inner">
+                  <h6 class="nav_submenu_title">Cart ({{ cartStore.items.length }})</h6>
+                  <div v-if="cartStore.items.length === 0" class="text-muted small py-2">
+                    Your cart is empty.
+                  </div>
+                  <div v-else class="nav_cart_products">
+                    <RouterLink
+                      v-for="(item, key) in cartStore.items"
+                      :key="key"
+                      :to="{ name: router_names.product, params: { id: item.productId } }"
+                      class="nav_cart_product"
+                    >
+                      <img :src="item.productImage" :alt="item.productName" />
+                      <div class="nav_cart_product_info">
+                        <span class="nav_cart_product_title">{{ item.productName }}</span>
+                        <span
+                          v-for="variation in item.variation"
+                          :key="variation.id"
+                          class="nav_cart_product_detail"
+                        >
+                          {{ variation.name }}: {{ variation.value }}
+                        </span>
+                        <span class="nav_cart_product_price">
+                          {{ item.productPrice }} $ x {{ item.quantity }}
+                        </span>
+                      </div>
+                    </RouterLink>
+                  </div>
+                  <div class="nav_submenu_buttons">
+                    <RouterLink :to="{ name: router_names.user_cart }" class="btn btn-outline-primary btn-sm">
+                      View Cart
+                    </RouterLink>
+                    <RouterLink
+                      :to="{ name: router_names.user_cart, query: { step: 'checkout' } }"
+                      class="btn btn-primary btn-sm"
+                    >
+                      Checkout
+                    </RouterLink>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <RouterLink
+              v-if="!loginStore.isLogged"
+              :to="{ name: router_names.login }"
+              class="btn btn-outline-primary btn_login nav_link"
+            >
+              Login
+            </RouterLink>
+
+            <div
+              v-else
+              class="nav_link_with_dropdown nav_links"
+              :class="{ active: isAccountMenuOpen }"
+            >
+              <RouterLink class="nav_link" :to="{ name: router_names.user_profile }">
+                {{ loginStore.user.name || 'Profile' }}
+              </RouterLink>
+              <button
+                type="button"
+                class="btn"
+                aria-label="Toggle account menu"
+                @click="isAccountMenuOpen = !isAccountMenuOpen"
+              >
                 <FontAwesomeIcon icon="chevron-down" />
               </button>
               <div class="nav_submenu_outer">
                 <div class="nav_submenu_inner">
                   <div class="nav_submenu_links">
+                    <RouterLink class="nav_link" :to="{ name: router_names.user_profile }">Profile</RouterLink>
                     <RouterLink class="nav_link" :to="{ name: router_names.user_orders }">Orders</RouterLink>
-                    <RouterLink class="nav_link" :to="{ name: router_names.user_address }">Address</RouterLink>
-                    <RouterLink class="nav_link" :to="{ name: router_names.register }">Register</RouterLink>
-                    <RouterLink class="nav_link" :to="{ name: router_names.user_cart }">Cart</RouterLink>
-                    <RouterLink class="nav_link" :to="{ name: router_names.admin_product_create }">Create Product
-                    </RouterLink>
+                    <RouterLink class="nav_link" :to="{ name: router_names.user_savelist }">My Lists</RouterLink>
+                    <RouterLink class="nav_link" :to="{ name: router_names.user_address }">Addresses</RouterLink>
+                    <RouterLink class="nav_link" :to="{ name: router_names.admin_dashboard }">Admin Panel</RouterLink>
+                    <RouterLink class="nav_link text-danger" :to="{ name: router_names.logout }">Logout</RouterLink>
                   </div>
                 </div>
               </div>
             </div>
-            <RouterLink class="nav_link" :to="{ name: router_names.contact }">Contact</RouterLink>
-            <div class="nav_link_with_dropdown nav_cart">
-              <RouterLink class="nav_link" :to="{ name: router_names.user_cart }">
-                <FontAwesomeIcon v-if="$screen.width > 992" icon="bag-shopping"></FontAwesomeIcon><span v-else>Cart</span>
-              </RouterLink>
-              <div v-if="$screen.width > 992" class="nav_submenu_outer nav_cart_dropdown">
-                <div class="nav_submenu_inner">
-                  <h6 class="nav_submenu_title">Cart ({{ cartStore.items.length }})</h6>
-                  <div class="nav_cart_products">
-                    <RouterLink v-for="(item, key) in cartStore.items" :key="key"
-                      :to="{ name: router_names.product, params: { id: item.productId } }" class="nav_cart_product">
-                      <img :src="item.productImage" alt="">
-                      <div class="nav_cart_product_info">
-                        <span class="nav_cart_product_title">{{ item.productName }}</span>
-                        <span class="nav_cart_product_detail" v-for="variation in item.variation" :key="variation.id">{{ variation.name }}: {{ variation.value }}</span>
-                        <span class="nav_cart_product_price">{{ item.productPrice }} $ x {{ item.quantity }} piece</span>
-                      </div>
-                    </RouterLink>
-                  </div>
-                  <div class="nav_submenu_buttons">
-                    <RouterLink :to="{ name: router_names.cart }" class="btn btn-outline-primary">Cart</RouterLink>
-                    <RouterLink :to="{ name: router_names.home }" class="btn btn-primary">Order</RouterLink>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <RouterLink :to="{ name: router_names.login }" v-if="!loginStore.isLogged"
-              :class="{ 'btn btn-outline-primary btn_login': $screen.width > 992, 'nav_link': true }">
-              Login</RouterLink>
-            <RouterLink class="nav_link" :to="{ name: router_names.user_profile }" v-else>Profile</RouterLink>
           </div>
         </div>
       </div>
     </div>
-    <div v-if="isLoading" class="loading_bar">
-    </div>
+    <div v-if="uiStore.isLoading" class="loading_bar"></div>
   </div>
 </template>
+
 <style scoped>
 .navigation_outer {
   position: sticky;
@@ -88,7 +159,7 @@ import { router_names } from "@/router"
   display: flex;
   justify-content: space-evenly;
   align-items: center;
-  gap: 25px;
+  gap: 20px;
   z-index: 9999;
 }
 
@@ -103,11 +174,28 @@ import { router_names } from "@/router"
 
 a.nav_link {
   font-family: var(--first-font);
-  font-size: 19px;
+  font-size: 18px;
   font-style: normal;
   font-weight: 500;
   line-height: normal;
   text-transform: uppercase;
+}
+
+.cart_badge {
+  position: absolute;
+  top: -8px;
+  right: -12px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--first-color);
+  color: var(--white-color);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .loading_bar {
@@ -131,13 +219,11 @@ a.nav_link {
   0% {
     left: -100%;
   }
-
   100% {
     left: 100%;
   }
 }
 
-/* NavSubmenu */
 .nav_link_with_dropdown {
   position: relative;
 }
@@ -153,8 +239,8 @@ a.nav_link {
 @media (min-width: 992px) {
   .nav_submenu_outer {
     position: absolute;
-    width: 300px;
-    right: calc(-50% - 60px);
+    width: 280px;
+    right: -20px;
     z-index: 999;
     opacity: 0;
     visibility: hidden;
@@ -163,16 +249,16 @@ a.nav_link {
 
   .nav_submenu_inner,
   .nav_submenu_outer {
-    transition: .2s linear .4s;
+    transition: 0.2s linear 0.2s;
   }
 
-  .nav_link_with_dropdown:hover>.nav_submenu_outer {
+  .nav_link_with_dropdown:hover > .nav_submenu_outer {
     opacity: 1;
     visibility: visible;
   }
 
   .nav_link_with_dropdown:hover :where(.nav_submenu_outer, .nav_submenu_inner) {
-    transition: .2s linear 0s;
+    transition: 0.2s linear 0s;
   }
 }
 
@@ -186,12 +272,17 @@ a.nav_link {
   padding-top: 10px;
   display: flex;
   justify-content: space-between;
-  column-gap: 15px;
+  column-gap: 10px;
 }
 
-/* NavCart */
 .nav_cart_dropdown {
   right: -40px;
+  width: 310px;
+}
+
+.nav_cart_products {
+  max-height: 260px;
+  overflow-y: auto;
 }
 
 .nav_cart_product {
@@ -203,13 +294,12 @@ a.nav_link {
   margin-top: 10px;
 }
 
-.nav_cart_product>img {
+.nav_cart_product > img {
   width: 55px;
-  margin-right: 15px;
+  margin-right: 12px;
   border-radius: 3px;
   object-fit: cover;
   aspect-ratio: 1;
-  height: 100%;
 }
 
 .nav_cart_product_info {
@@ -219,79 +309,69 @@ a.nav_link {
 }
 
 .nav_cart_product_detail {
-  opacity: .6;
-  font-size: 14px;
+  opacity: 0.65;
+  font-size: 13px;
 }
 
 .nav_cart_product_price {
   color: #ffa900;
+  font-size: 14px;
 }
 
-.nav_cart .nav_submenu_buttons>* {
+.nav_cart .nav_submenu_buttons > * {
   width: 50%;
 }
 
-/* End NavSubmenu */
-/* NavSubmenuLinks */
-.nav_submenu_links>a {
+.nav_submenu_links > a {
   display: block;
   padding: 8px 0;
+  font-size: 15px;
 }
 
-.nav_submenu_links>a:not(:first-child) {
+.nav_submenu_links > a:not(:first-child) {
   border-top: 1px solid #e6e6e6;
 }
 
-.nav_links>.btn {
+.nav_links > .btn {
   display: none;
 }
 
-@media (max-width:992px) {
+.btn_login {
+  padding-left: 25px;
+  padding-right: 25px;
+}
+
+@media (max-width: 991.98px) {
   .nav_links {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
   }
 
-  .nav_links>a:first-child {
-    width: 90%;
-    height: 100%;
-
+  .nav_links > a:first-child {
+    width: 85%;
   }
 
-  .nav_links>.btn {
-    display: initial;
-    width: 10%;
-    text-align: center;
+  .nav_links > .btn {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 15%;
     border: 1px solid #e6e6e6;
     padding: 5px;
     font-size: 16px;
   }
 
-  .nav_links>.nav_submenu_outer {
+  .nav_links > .nav_submenu_outer {
     width: 100%;
-    transition: 0.3s linear;
-    transform: scaleY(0);
-    transform-origin: top;
-    position: absolute;
-    top: 100%;
-    margin-top: 10px;
+    display: none;
+    margin-top: 8px;
   }
 
-  .nav_links.active>.nav_submenu_outer {
-    position: initial;
-    transform: scale(1);
+  .nav_links.active > .nav_submenu_outer {
+    display: block;
   }
 
-}
-
-/* End NavSubmenuLinks */
-.btn_login {
-  padding-left: 25px;
-  padding-right: 25px;
-}
-
-@media (max-width:992px) {
   .navigation {
     position: absolute;
     flex-direction: column;
@@ -303,7 +383,7 @@ a.nav_link {
     box-shadow: 0px 0px 80px rgba(0, 0, 0, 0.15);
   }
 
-  .navigation>* {
+  .navigation > * {
     width: 100%;
     text-align: left;
   }
@@ -313,18 +393,3 @@ a.nav_link {
   }
 }
 </style>
-<script>
-export default {
-  data() {
-    return {
-      loginStore: useLoginStore(),
-      cartStore: useCartStore()
-    }
-  },
-  methods: {
-    collapseSubmenu(e) {
-      e.currentTarget.parentElement.classList.toggle("active");
-    }
-  }
-}
-</script>

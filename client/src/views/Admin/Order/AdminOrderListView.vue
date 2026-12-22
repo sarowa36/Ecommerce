@@ -39,7 +39,7 @@ export default {
                 response.data.values.forEach(element => {
                     this.orders.push(new OrderValue(element))
                 });
-                this.totalPage=response.data.count/maxCount;
+                this.totalPage=Math.max(1, Math.ceil((response.data.count || 0)/maxCount));
             }
         },
         tabchange(){

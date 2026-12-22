@@ -30,7 +30,7 @@ export default {
         async loadOrders() {
             var { data } = await axios.get("User/Order/GetList",{params:{index:(this.page-1)*maxCount}});
             this.orders = [];
-            this.totalPage=data.count/maxCount;
+            this.totalPage=Math.max(1, Math.ceil((data.count || 0)/maxCount));
             data.values.forEach(item => {
                 this.orders.push(new OrderValue(item))
             });

@@ -51,7 +51,11 @@
                 if (response.isSuccess) {
                     await this.loginStore.loadUser();
                     await this.cartStore.loadCart();
-                    router.push("/")
+                    const returnUrl = this.$route.query.ReturnUrl;
+                    if (typeof returnUrl === "string" && returnUrl.startsWith("/") && !returnUrl.startsWith("//"))
+                        router.push(returnUrl);
+                    else
+                        router.push("/")
                 }
                 else
                     this.errors = response.data;

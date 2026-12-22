@@ -5,7 +5,7 @@ export class RecursiveItemValue {
     link: RouteLocationRaw | string = "";
     childrens: Array<RecursiveItemValue> = [];
     showChildrens:boolean=false;
-    constructor(p?: RecursiveItemValue) {
+    constructor(p?: Partial<RecursiveItemValue>) {
         if (p)
             Object.assign(this, p);
     }

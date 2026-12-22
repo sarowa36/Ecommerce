@@ -4,7 +4,7 @@ import FilterBoxLayout from '../FilterBoxLayout.vue';
 import { SelectListValue } from '.';
 import { ref,watch } from 'vue';
 
-const props=defineProps({"title":String,"items":[SelectListValue],multiple:Boolean,defaultValue:null})
+const props=defineProps({title:String,items:Array,multiple:Boolean,defaultValue:[Number,Array]})
 defineEmits(["onSearch"])
 const val= props.multiple? ref([]):ref(NaN)
 if(props.defaultValue || typeof(props.defaultValue)=="number"){

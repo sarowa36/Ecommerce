@@ -1,8 +1,8 @@
 class FileUploadValue {
-    file: File | null=null;
-    link: String = "";
-    isUploaded:boolean=false;
-    constructor(p?: FileUploadValue) {
+    file: File | null = null;
+    link: string = "";
+    isUploaded: boolean = false;
+    constructor(p?: Partial<FileUploadValue>) {
         if (p)
             Object.assign(this, p);
     }

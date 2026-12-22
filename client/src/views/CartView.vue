@@ -1,246 +1,330 @@
-<script setup>
-import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
-import Carousel from "../components/Carousel.vue";
-import { ProductComponentValue, ProductComponent } from '@/components/productComponent';
-import { QuantityCounterComponent } from "@/components/quantityCounterComponent/";
-import { useCartStore } from "@/stores/CartStore"
-import { useLoginStore } from '@/stores/LoginStore';
-import axios from 'axios';
-import { VStepper, VSelect } from 'vuetify/components';
-import TextBox from '@/components/TextBox.vue';
-import { AddressItemValue } from '@/components/addressItemComponent';
+<script setup lang="ts">
+import { onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import { VStepper, VSelect } from 'vuetify/components'
+import Carousel from '@/components/Carousel.vue'
+import { ProductComponentValue, ProductComponent } from '@/components/productComponent'
+import { QuantityCounterComponent } from '@/components/quantityCounterComponent'
+import TextBox from '@/components/TextBox.vue'
+import { useCartStore, type CartItem } from '@/stores/CartStore'
+import { useLoginStore } from '@/stores/LoginStore'
+import { useUiStore } from '@/stores/uiStore'
+import { addressService, paymentService, productService } from '@/services'
+import { router_names } from '@/router'
+import type { AddressDto, ApiErrorMap } from '@/types'
+
+const route = useRoute()
+const cartStore = useCartStore()
+const loginStore = useLoginStore()
+const uiStore = useUiStore()
+
+const currentStep = ref(route.query.step === 'checkout' ? 2 : 1)
+const recommendedProducts = ref<ProductComponentValue[]>([])
+const addresses = ref<AddressDto[]>([])
+const checkoutForm = ref({
+  selectedAddressId: null as number | null,
+  targetName: '',
+  targetPhone: ''
+})
+const errors = ref<ApiErrorMap>({})
+
+const updateItemQuantity = async (item: CartItem, newQuantity: number) => {
+  if (newQuantity < 1) return
+  const res = await cartStore.updateQuantity(item.id, newQuantity)
+  if (res.isSuccess) {
+    await cartStore.loadCart()
+  }
+}
+
+const deleteCartItem = async (item: CartItem) => {
+  const res = await cartStore.delete(item.id)
+  if (res.isSuccess) {
+    await cartStore.loadCart()
+  }
+}
+
+const checkout = async () => {
+  errors.value = {}
+  const response = await paymentService.startPayment(checkoutForm.value)
+  if (!response.isSuccess) {
+    errors.value = response.data || {}
+  }
+}
+
+const loadProducts = async () => {
+  const res = await productService.getCatalogList({ page: 1, sort: 0 })
+  if (res.isSuccess && Array.isArray(res.data?.values)) {
+    recommendedProducts.value = res.data.values
+      .slice(0, 6)
+      .map((x) => new ProductComponentValue(x as any))
+  }
+}
+
+const loadAddresses = async () => {
+  if (!loginStore.isLogged) {
+    addresses.value = []
+    return
+  }
+  const response = await addressService.getList()
+  if (response.isSuccess && Array.isArray(response.data)) {
+    addresses.value = response.data
+    if (!checkoutForm.value.selectedAddressId && addresses.value.length > 0) {
+      checkoutForm.value.selectedAddressId = addresses.value[0].id
+    }
+  }
+}
+
+watch(
+  () => route.query.step,
+  (step) => {
+    if (step === 'checkout') currentStep.value = 2
+  }
+)
+
+onMounted(async () => {
+  if (loginStore.isLogged) {
+    checkoutForm.value.targetName = loginStore.fullName
+    checkoutForm.value.targetPhone = loginStore.user.phoneNumber || ''
+  }
+  await Promise.all([loadProducts(), loadAddresses()])
+})
 </script>
+
 <template>
-    <div class="theme_bg_3 mb-5">
-        <div class="container-lg pt-5 pb-5">
-            <v-stepper :items="['Items', 'Address']">
-                <template v-slot:item.1>
-                    <div class="row pt-5 pb-5">
-                        <div class="col-xl-8">
-                            <h3 class="mb-4 text_theme">Your Cart</h3>
-                            <div class="cart_products">
-                                <div v-for="(item, key) in cartStore.items" :key="key" class="cart_product">
-                                    <img class="cart_product_image" :src="item.productImage" alt="">
-                                    <div class="cart_product_meta">
-                                        <h5 class="cart_product_title text_theme">{{ item.productName }}</h5>
-                                        <span class="cart_product_variation" v-for="variation in item.variation" :key="variation.id">{{ variation.name }} : {{ variation.value }}</span>
-                                    </div>
-                                    <div class="cart_product_price">
-                                        <div><strong>Price</strong></div>
-                                        <div>{{ item.productPrice }}$</div>
-                                    </div>
-                                    <QuantityCounterComponent v-model="item.quantity" />
-                                    <div class="cart_product_total">
-                                        <div><strong>Total</strong></div>
-                                        <div>{{ item.productPrice * item.quantity }}$</div>
-                                    </div>
-                                    <button class="btn btn-primary" @click="deleteCartItem(item)">
-                                        <FontAwesomeIcon icon="trash" />
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-xl-4 ps-4">
-                            <div class="bg-white cart_amount_section p-4">
-                                <h4 class="text_theme">Summary</h4>
-                                <ul class="cart_summary_list pt-2">
-                                    <li>
-                                        <div>SubTotal({{ cartStore.items.length }} items)</div>
-                                        <div>{{ cartStore.items.length > 0 ?
-                                            cartStore.items.map(x => x.quantity * x.productPrice).reduce((a, b) => a + b) :
-                                            0 }}$</div>
-                                    </li>
-                                    <li>
-                                        <div>Cargo</div>
-                                        <div>10$</div>
-                                    </li>
-                                    <li>
-                                        <div>Discount</div>
-                                        <div>-8$</div>
-                                    </li>
-                                    <li>
-                                        <div>Balance</div>
-                                        <div>{{ cartStore.items.length > 0 ?
-                                            cartStore.items.map(x => x.quantity * x.productPrice).reduce((a, b) => a + b) :
-                                            0 }}$</div>
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </template>
+  <div class="theme_bg_3 mb-5">
+    <div class="container-lg pt-5 pb-5">
+      <v-stepper v-model="currentStep" :items="['Items', 'Address & Payment']">
+        <template v-slot:item.1>
+          <div class="row pt-4 pb-4">
+            <div class="col-xl-8">
+              <h3 class="mb-4 text_theme">Your Cart</h3>
 
-                <template v-slot:item.2>
-                    <div class="row">
-                        <TextBox class="col-xl-6" v-model="data.targetName" :errorMessage="errors.targetName"
-                            placeholder="Person to take delivery" />
-                        <TextBox class="col-xl-6" v-model="data.targetPhone" :errorMessage="errors.targetPhone"
-                            placeholder="Phone number of the person to receive the delivery" />
-                        <v-select label="Select Address" v-model="data.selectedAddressId" :items="addresses"
-                            item-title="name" item-value="id" :error-messages="errors.selectedAddressId"></v-select>
-                        <div class="col-12 text-right"><button class="btn btn-primary" @click="checkout">Pay</button></div>
-                    </div>
-                </template>
-            </v-stepper>
+              <div v-if="cartStore.items.length === 0" class="bg-white theme_border p-5 text-center">
+                <FontAwesomeIcon icon="bag-shopping" class="fs-1 text_theme mb-3" />
+                <h5 class="text_theme">Your cart is empty</h5>
+                <p class="text-muted mb-3">Discover our collection and add items to your cart.</p>
+                <RouterLink :to="{ name: router_names.shop }" class="btn btn-primary">
+                  Start Shopping
+                </RouterLink>
+              </div>
 
-        </div>
-    </div>
-    <div class="container">
-        <div class="row">
-            <h1 class="text-center text_theme">Best Sellers</h1>
-            <div class="divider_line"></div>
-            <div class="col-12 mt-5 mb-5">
-                <Carousel v-if="products.length > 0" :loop="true"
-                    :responsive="{ 0: { items: 1, nav: false }, 768: { items: 3 }, 992: { items: 4 } }">
-                    <ProductComponent v-for="pr in products" :value="pr" class="m-3" :key="pr.id"></ProductComponent>
-                </Carousel>
+              <div v-else class="cart_products">
+                <div v-for="item in cartStore.items" :key="item.id" class="cart_product bg-white p-3 theme_border">
+                  <RouterLink :to="{ name: router_names.product, params: { id: item.productId } }">
+                    <img class="cart_product_image" :src="item.productImage" :alt="item.productName" />
+                  </RouterLink>
+                  <div class="cart_product_meta">
+                    <RouterLink
+                      :to="{ name: router_names.product, params: { id: item.productId } }"
+                      class="h5 cart_product_title text_theme d-block mb-1"
+                    >
+                      {{ item.productName }}
+                    </RouterLink>
+                    <div
+                      v-for="variation in item.variation"
+                      :key="variation.id"
+                      class="cart_product_variation small"
+                    >
+                      {{ variation.name }}: {{ variation.value }}
+                    </div>
+                  </div>
+                  <div class="cart_product_price">
+                    <div class="small text-muted">Price</div>
+                    <div class="fw-medium">${{ item.productPrice }}</div>
+                  </div>
+                  <QuantityCounterComponent
+                    :model-value="item.quantity"
+                    @update:model-value="(val) => updateItemQuantity(item, val)"
+                  />
+                  <div class="cart_product_total">
+                    <div class="small text-muted">Total</div>
+                    <div class="fw-semibold text_theme">
+                      ${{ (item.productPrice * item.quantity).toFixed(2) }}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    title="Remove item"
+                    @click="deleteCartItem(item)"
+                  >
+                    <FontAwesomeIcon icon="trash" />
+                  </button>
+                </div>
+              </div>
             </div>
-        </div>
+
+            <div class="col-xl-4 ps-xl-4 mt-4 mt-xl-0">
+              <div class="bg-white cart_amount_section theme_border p-4">
+                <h4 class="text_theme">Summary</h4>
+                <ul class="cart_summary_list pt-2">
+                  <li>
+                    <div>Subtotal ({{ cartStore.totalItemCount }} items)</div>
+                    <div>${{ cartStore.subtotal.toFixed(2) }}</div>
+                  </li>
+                  <li>
+                    <div>Shipping</div>
+                    <div class="text-success">Free</div>
+                  </li>
+                  <li class="fw-bold text_theme">
+                    <div>Total</div>
+                    <div>${{ cartStore.subtotal.toFixed(2) }}</div>
+                  </li>
+                </ul>
+                <button
+                  v-if="cartStore.items.length > 0"
+                  type="button"
+                  class="btn btn-primary mt-3"
+                  @click="currentStep = 2"
+                >
+                  Proceed to Checkout
+                </button>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <template v-slot:item.2>
+          <div class="py-4">
+            <div v-if="!loginStore.isLogged" class="text-center py-4">
+              <h5 class="text_theme mb-2">Sign in to complete your order</h5>
+              <p class="text-muted mb-3">
+                Your guest cart items will automatically transfer to your account after signing in.
+              </p>
+              <RouterLink
+                :to="{ name: router_names.login, query: { ReturnUrl: '/User/Cart?step=checkout' } }"
+                class="btn btn-primary px-4"
+              >
+                Sign In to Continue
+              </RouterLink>
+            </div>
+
+            <div v-else-if="cartStore.items.length === 0" class="text-center py-4">
+              <p class="text-muted mb-3">Your cart is empty.</p>
+              <RouterLink :to="{ name: router_names.shop }" class="btn btn-primary">Browse Shop</RouterLink>
+            </div>
+
+            <div v-else class="row g-3">
+              <div v-if="errors.modelOnly" class="col-12 text-danger text-center">
+                {{ errors.modelOnly }}
+              </div>
+              <TextBox
+                v-model="checkoutForm.targetName"
+                class="col-xl-6"
+                :errorMessage="errors.targetName"
+                placeholder="Recipient full name"
+              />
+              <TextBox
+                v-model="checkoutForm.targetPhone"
+                class="col-xl-6"
+                :errorMessage="errors.targetPhone"
+                placeholder="Recipient phone number"
+              />
+              <div class="col-12">
+                <div v-if="addresses.length === 0" class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap gap-2">
+                  <span>You don't have a saved delivery address yet.</span>
+                  <RouterLink :to="{ name: router_names.user_address }" class="btn btn-outline-primary btn-sm">
+                    Add Delivery Address
+                  </RouterLink>
+                </div>
+                <v-select
+                  v-else
+                  v-model="checkoutForm.selectedAddressId"
+                  label="Select Delivery Address"
+                  :items="addresses"
+                  item-title="name"
+                  item-value="id"
+                  :error-messages="errors.selectedAddressId"
+                />
+              </div>
+              <div class="col-12 text-end">
+                <button
+                  type="button"
+                  class="btn btn-primary px-5"
+                  :disabled="uiStore.isLoading || addresses.length === 0"
+                  @click="checkout"
+                >
+                  Pay ${{ cartStore.subtotal.toFixed(2) }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </v-stepper>
     </div>
+  </div>
+
+  <div v-if="recommendedProducts.length > 0" class="container">
+    <div class="row">
+      <h2 class="text-center text_theme">Best Sellers</h2>
+      <div class="divider_line"></div>
+      <div class="col-12 mt-4 mb-5">
+        <Carousel
+          :loop="true"
+          :responsive="{ 0: { items: 1, nav: false }, 768: { items: 3 }, 992: { items: 4 } }"
+        >
+          <div v-for="pr in recommendedProducts" :key="pr.id" class="p-2">
+            <ProductComponent :value="pr" />
+          </div>
+        </Carousel>
+      </div>
+    </div>
+  </div>
 </template>
-<style>
+
+<style scoped>
 .cart_product {
-    display: grid;
-    grid-template-columns: 150px 200px 110px 150px 80px 50px;
-    width: 100%;
-    align-items: start;
-    justify-content: space-between;
-    margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: 110px 1fr 90px 135px 90px 44px;
+  gap: 12px;
+  width: 100%;
+  align-items: center;
+  margin-bottom: 16px;
+  border-radius: 6px;
 }
 
 .cart_summary_list {
-    padding: 0;
-    list-style: none;
+  padding: 0;
+  list-style: none;
 }
 
-.cart_summary_list>li {
-    display: flex;
-    justify-content: space-between;
-    padding: 8px;
+.cart_summary_list > li {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 4px;
 }
 
-.cart_summary_list>li:last-child {
-    border-top: 1px solid;
-    margin-top: 10px;
-    padding-top: 15px;
+.cart_summary_list > li:last-child {
+  border-top: 1px solid color-mix(in srgb, var(--first-color) 25%, transparent);
+  margin-top: 10px;
+  padding-top: 14px;
 }
 
-.cart_amount_section>.btn {
-    padding: 15px;
-    width: 100%;
-}
-.cart_product_meta{
-    padding: 0  0 0 15px;
-    
-}
-.cart_product_variation{
-    opacity: 0.8;
-}
-.cart_product_image{
-    aspect-ratio:1;
-    height: 100%;
-    object-fit: cover;
+.cart_amount_section > .btn {
+  padding: 12px;
+  width: 100%;
 }
 
-@media (max-width:768px) {
-    .cart_product {
-        grid-template-columns: 60px 110px 70px 130px 70px 50px;
-    }
-
-    .cart_product>h5 {
-        font-size: 1rem;
-    }
+.cart_product_variation {
+  opacity: 0.75;
 }
 
-@media (max-width:576px) {
-    .cart_product {
-        grid-template-columns: 100px auto;
-        justify-content: initial;
-        grid-column-gap: 15px;
-        grid-row-gap: 10px;
-    }
+.cart_product_image {
+  aspect-ratio: 1;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+}
 
-    .cart_product_image {
-        grid-row: 1/span 3;
-    }
+@media (max-width: 768px) {
+  .cart_product {
+    grid-template-columns: 90px 1fr;
+    align-items: start;
+  }
 
-    .cart_product>*:not(img, button) {
-        grid-column: 2;
-    }
-
-    .cart_product>button {
-        grid-row: 4;
-    }
+  .cart_product_image {
+    max-width: 90px;
+  }
 }
 </style>
-<script>
-export default {
-    data() {
-        return {
-            productCartCount: 1,
-            cartStore: useCartStore(),
-            loginStore: useLoginStore(),
-            products: [],
-            addresses: [new AddressItemValue()],
-            data: {
-                selectedAddressId: null,
-                targetName: null,
-                targetPhone: null
-            },
-            errors: {}
-        }
-    },
-    async mounted() {
-        this.loadProducts()
-        this.loadAddresses()
-        if (this.loginStore.isLogged) {
-            this.data.targetName = this.loginStore.user.name + " " + this.loginStore.user.surname;
-            this.data.targetPhone = this.loginStore.user.phoneNumber;
-        }
-    },
-    methods: {
-        async increaseCartCount(item) {
-            var res = await this.cartStore.updateQuantity(item.id, item.quantity + 1);
-            if (res.isSuccess) {
-                this.cartStore.loadCart();
-            }
-        },
-        async decreaseCartCount(item) {
-            var res = await this.cartStore.updateQuantity(item.id, item.quantity - 1);
-            if (res.isSuccess) {
-                this.cartStore.loadCart();
-            }
-        },
-        async deleteCartItem(item) {
-            var res = await this.cartStore.delete(item.id);
-            if (res.isSuccess) {
-                this.cartStore.loadCart();
-            }
-        },
-        async checkout() {
-            var response = await axios.postForm("User/Payment/StartPayment", this.data);
-            if (!response.isSuccess) {
-                this.errors = response.data;
-            }
-        },
-        async loadProducts() {
-            this.products = [];
-            var res = await axios.get("Anonym/Product/GetList");
-            if (res.isSuccess && res.data.length > 0) {
-                res.data.slice(0, 4).forEach(x => {
-                    this.products.push(new ProductComponentValue(x));
-                })
-            }
-        },
-        async loadAddresses() {
-            this.addresses = [];
-            var response = await axios.get("User/Address/GetList");
-            if (response.isSuccess) {
-                response.data.forEach(element => {
-                    this.addresses.push(new AddressItemValue(element))
-                });
-            }
-        }
-    }
-}
-</script>
