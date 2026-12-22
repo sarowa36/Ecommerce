@@ -6,6 +6,7 @@ import axios from "axios";
 import { useToast } from "vue-toastification";
 import { VDialog, VCard, VCardText, VSpacer, VCardActions, VBtn } from "vuetify/components";
 import TextBox from "@/components/TextBox.vue";
+import { CustomerSaveValue } from "@/components/customerSaveComponent";
 </script>
 <template>
     <DashboardLayout>
@@ -96,8 +97,13 @@ export default {
             createListForm: {
                 name: ""
             },
+            values:[new CustomerSaveValue()],
             errors: {}
         }
+    },
+   async mounted(){
+    this.values=[];
+    var response=await axios.get("User/CustomerSave/Getlist")
     },
     methods: {
         async createList() {

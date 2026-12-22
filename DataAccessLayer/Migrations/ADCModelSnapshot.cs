@@ -120,7 +120,7 @@ namespace DataAccessLayer.Migrations
 
                     b.HasIndex("ParentId");
 
-                    b.ToTable("Categories");
+                    b.ToTable("Categories", (string)null);
                 });
 
             modelBuilder.Entity("EntityLayer.Entities.CustomerSave", b =>
@@ -143,7 +143,7 @@ namespace DataAccessLayer.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("CustomerSaves");
+                    b.ToTable("CustomerSaves", (string)null);
                 });
 
             modelBuilder.Entity("EntityLayer.Entities.CustomerSaveItem", b =>
@@ -166,7 +166,7 @@ namespace DataAccessLayer.Migrations
 
                     b.HasIndex("ProductId");
 
-                    b.ToTable("CustomerSaveItems");
+                    b.ToTable("CustomerSaveItems", (string)null);
                 });
 
             modelBuilder.Entity("EntityLayer.Entities.Order", b =>
@@ -223,7 +223,7 @@ namespace DataAccessLayer.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Orders");
+                    b.ToTable("Orders", (string)null);
                 });
 
             modelBuilder.Entity("EntityLayer.Entities.OrderItem", b =>
@@ -270,7 +270,7 @@ namespace DataAccessLayer.Migrations
 
                     b.HasIndex("ProductId");
 
-                    b.ToTable("OrderItems");
+                    b.ToTable("OrderItems", (string)null);
                 });
 
             modelBuilder.Entity("EntityLayer.Entities.OrderRefund", b =>
@@ -317,7 +317,7 @@ namespace DataAccessLayer.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("OrderRefunds");
+                    b.ToTable("OrderRefunds", (string)null);
                 });
 
             modelBuilder.Entity("EntityLayer.Entities.Product", b =>
@@ -361,7 +361,7 @@ namespace DataAccessLayer.Migrations
 
                     b.HasIndex("CategoryId");
 
-                    b.ToTable("Products");
+                    b.ToTable("Products", (string)null);
                 });
 
             modelBuilder.Entity("EntityLayer.Entities.ShoppingCartItem", b =>
@@ -397,7 +397,7 @@ namespace DataAccessLayer.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("ShoppingCartItems");
+                    b.ToTable("ShoppingCartItems", (string)null);
                 });
 
             modelBuilder.Entity("EntityLayer.Entities.UserAddress", b =>
@@ -436,7 +436,7 @@ namespace DataAccessLayer.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("UserAddresses");
+                    b.ToTable("UserAddresses", (string)null);
                 });
 
             modelBuilder.Entity("EntityLayer.M2M.OrderRefundM2MOrderItem", b =>
@@ -457,7 +457,7 @@ namespace DataAccessLayer.Migrations
 
                     b.HasIndex("OrderRefundId");
 
-                    b.ToTable("OrderRefundM2MOrderItems");
+                    b.ToTable("OrderRefundM2MOrderItems", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
