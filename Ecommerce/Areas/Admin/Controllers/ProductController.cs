@@ -1,96 +1,81 @@
-﻿using AutoMapper;
-using BusinessLayer.Validations.Admin.ProductController;
-using DataAccessLayer.Base.Repositories.ProductRepositories;
-using EntityLayer.DTOs.Areas.Admin.ProductController;
-using EntityLayer.Entities;
-using EntityLayer.ViewModels.Admin.ProductController;
+using Ecommerce.Application.Abstractions.Services;
+using Ecommerce.Application.Common.Results;
+using Ecommerce.Application.DTOs.Products;
+using Ecommerce.Models;
+using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
-using ToolsLayer.ErrorModel;
-using ToolsLayer.FileManagement;
 
-namespace Ecommerce.Areas.Admin.Controllers
+namespace Ecommerce.Areas.Admin.Controllers;
+
+// TODO: Add [Authorize(Roles = "Admin")] before production deployment.
+[Area("Admin")]
+public class ProductController : Controller
 {
-    [Area("Admin")]
-    public class ProductController : Controller
+    private readonly IProductService _productService;
+    private readonly IServiceErrorContainer _errorContainer;
+    private readonly IValidator<CreateProductDTO> _createValidator;
+    private readonly IValidator<UpdateProductDTO> _updateValidator;
+
+    public ProductController(
+        IProductService productService,
+        IServiceErrorContainer errorContainer,
+        IValidator<CreateProductDTO> createValidator,
+        IValidator<UpdateProductDTO> updateValidator)
     {
-        private readonly IProductWriteRepository _productWriteRepository;
-        private readonly IMapper _mapper;
-        private readonly IServiceProvider _serviceProvider;
-        private readonly IProductReadRepository _productReadRepository;
-        public ProductController(IProductWriteRepository productWriteRepository, IMapper mapper, IServiceProvider serviceProvider, IProductReadRepository productReadRepository)
+        _productService = productService;
+        _errorContainer = errorContainer;
+        _createValidator = createValidator;
+        _updateValidator = updateValidator;
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateProductRequest model)
+    {
+        var (dto, streams) = model.ToDto();
+        try
         {
-            _productWriteRepository = productWriteRepository;
-            _mapper = mapper;
-            _serviceProvider = serviceProvider;
-            _productReadRepository = productReadRepository;
+            _errorContainer.BindValidation(await _createValidator.ValidateAsync(dto));
+            await _errorContainer.ExecuteAsync(() => _productService.CreateAsync(dto));
+            return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
         }
-        [HttpPost]
-        public async Task<IActionResult> Create(CreateProductDTO model)
+        finally
         {
-            var res = _serviceProvider.GetService<CreateProductDTOValidation>().Validate(model);
-            if (res.IsValid)
-            {
-                var modelAsProduct = _mapper.Map<Product>(model);
-                modelAsProduct.Images = new List<string>();
-                foreach (var img in model.Images)
-                {
-                    modelAsProduct.Images.Add(img.File != null ? await img.File.SaveFileAsync(Path.Combine("Admin", "Product")) : img.Link);
-                }
-                await _productWriteRepository.CreateAsync(modelAsProduct);
-                await _productWriteRepository.SaveChangesAsync();
-                return Ok();
-            }
-            return BadRequest(res.ToErrorModel());
+            foreach (var stream in streams)
+                await stream.DisposeAsync();
         }
-        public async Task<IActionResult> GetList(int page, int itemsPerPage, string? sortKey, string? sortOrder)
+    }
+
+    public async Task<IActionResult> GetList(int page, int itemsPerPage, string? sortKey, string? sortOrder)
+    {
+        var (values, totalCount) = await _productService.GetAdminListAsync(page, itemsPerPage, sortKey, sortOrder);
+        return Ok(new { values, totalCount });
+    }
+
+    public async Task<IActionResult> Update(int id)
+    {
+        return Ok(await _productService.GetForUpdateAsync(id));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Update(UpdateProductRequest model)
+    {
+        var (dto, streams) = model.ToDto();
+        try
         {
-            // camelCase to PascalCase
-            if (sortKey != null)
-                sortKey = sortKey.First().ToString().ToUpper() + sortKey.Substring(1);
-            return Ok(new
-            {
-                values = _productReadRepository.GetAll(
-                    (page - 1) * itemsPerPage, 
-                    itemsPerPage,
-                    sortKey,
-                    !string.IsNullOrWhiteSpace(sortOrder) && sortOrder == "desc")
-                .ToList()
-                .Select(x => _mapper.Map<ListProductValueVM>(x)
-                ),
-                totalCount = _productReadRepository.Count()
-            });
+            _errorContainer.BindValidation(await _updateValidator.ValidateAsync(dto));
+            await _errorContainer.ExecuteAsync(() => _productService.UpdateAsync(dto));
+            return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
         }
-        public async Task<IActionResult> Update(int id)
+        finally
         {
-            return Ok(_mapper.Map<UpdateProductVM>(_productReadRepository.Get(id)));
+            foreach (var stream in streams)
+                await stream.DisposeAsync();
         }
-        [HttpPost]
-        public async Task<IActionResult> Update(UpdateProductDTO model)
-        {
-            var files = HttpContext.Request.Form.Files;
-            var res = _serviceProvider.GetService<UpdatePostProductDTOValidation>().Validate(model);
-            var exist = _productReadRepository.Exist(x => x.Id == model.Id);
-            if (res.IsValid && exist)
-            {
-                var modelAsProduct = _mapper.Map<Product>(model);
-                modelAsProduct.Images = new List<string>();
-                foreach (var img in model.Images)
-                {
-                    modelAsProduct.Images.Add(img.File != null ? await img.File.SaveFileAsync(Path.Combine("Admin", "Product")) : img.Link);
-                }
-                await _productWriteRepository.UpdateAsync(modelAsProduct);
-                await _productWriteRepository.SaveChangesAsync();
-                return Ok();
-            }
-            if (!exist)
-                return BadRequest(new { modelOnly = "This value doesnt exist" });
-            return BadRequest(res.ToErrorModel());
-        }
-        public async Task<IActionResult> Delete(int id)
-        {
-            await _productWriteRepository.DeleteAsync(id);
-            await _productWriteRepository.SaveChangesAsync();
-            return Ok();
-        } 
+    }
+
+    public async Task<IActionResult> Delete(int id)
+    {
+        await _errorContainer.ExecuteAsync(() => _productService.DeleteAsync(id));
+        return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
 }

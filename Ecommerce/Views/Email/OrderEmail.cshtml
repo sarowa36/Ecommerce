@@ -1,7 +1,7 @@
-﻿@using DataAccessLayer.Base.JsonData;
-@using ToolsLayer.Http
-@using EntityLayer.Entities;
-@inject ICitiesAndDistrictsValues _ctdv 
+@using Ecommerce.Application.Abstractions.Services;
+@using Ecommerce.Extensions
+@using Ecommerce.Domain.Entities;
+@inject ICitiesAndDistrictsProvider _ctdv 
 @model Order
 @section style{
     <style>
@@ -68,23 +68,23 @@
     <tbody>
         <tr>
             <td class="kvl kvl-key">Adres adı :</td>
-            <td class="kvl kvl-value">@Model.Address.Name</td>
+            <td class="kvl kvl-value">@Model.Address?.Name</td>
         </tr>
         <tr>
             <td class="kvl kvl-key">Şehir :</td>
-            <td class="kvl kvl-value">@_ctdv.GetCity( Model.Address.CityId).Name</td>
+            <td class="kvl kvl-value">@(Model.Address != null ? _ctdv.GetCity(Model.Address.CityId)?.Name : "")</td>
         </tr>
         <tr>
             <td class="kvl kvl-key">İlçe :</td>
-            <td class="kvl kvl-value">@_ctdv.GetDistrict( Model.Address.DistrictId).Name</td>
+            <td class="kvl kvl-value">@(Model.Address != null ? _ctdv.GetDistrict(Model.Address.DistrictId)?.Name : "")</td>
         </tr>
         <tr>
             <td class="kvl kvl-key">Posta kodu :</td>
-            <td class="kvl kvl-value">@Model.Address.Zip</td>
+            <td class="kvl kvl-value">@Model.Address?.Zip</td>
         </tr>
         <tr>
             <td class="kvl kvl-key">Detay :</td>
-            <td class="kvl kvl-value">@Model.Address.Detail</td>
+            <td class="kvl kvl-value">@Model.Address?.Detail</td>
         </tr>
         <tr>
             <td class="kvl kvl-key">Teslim edilecek kişi :</td>

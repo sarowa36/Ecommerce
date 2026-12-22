@@ -1,55 +1,59 @@
-﻿using AutoMapper;
-using EntityLayer.Entities;
-using EntityLayer.ViewModels.User.ShoppingCartController;
+using Ecommerce.Application.Abstractions.Services;
+using Ecommerce.Application.Common.Results;
+using Ecommerce.Application.Mappings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ServiceLayer.Base;
-using ServiceLayer.Base.Services;
 
-namespace Ecommerce.Areas.User.Controllers
+namespace Ecommerce.Areas.User.Controllers;
+
+[Area("User")]
+[Authorize(Roles = "User")]
+public class ShoppingCartController : Controller
 {
-    [Area("User")]
-    [Authorize(Roles = "User")]
-    public class ShoppingCartController : Controller
-    {
-        readonly IShoppingCartService _shoppingCartService;
-        readonly IIdentityService _identityService;
-        readonly IServiceErrorContainer _serviceErrorProvider;
-        readonly IMapper _mapper;
-        public ShoppingCartController(IShoppingCartService shoppingCartService, IServiceErrorContainer serviceErrorProvider, IIdentityService identityService, IMapper mapper)
-        {
-            _shoppingCartService = shoppingCartService;
-            _serviceErrorProvider = serviceErrorProvider;
-            _identityService = identityService;
-            _mapper = mapper;
-        }
+    private readonly IShoppingCartService _shoppingCartService;
+    private readonly IIdentityService _identityService;
+    private readonly IServiceErrorContainer _errorContainer;
 
-        [HttpPost]
-        public async Task<IActionResult> AddOrUpdate(int productId, int quantity,Dictionary<string,string> variation)
-        {
-            var user =  _serviceErrorProvider.AddServiceResponse(() => _identityService.GetCurrentUserAsync());
-             _serviceErrorProvider.AddServiceResponse(()=>_shoppingCartService.AddOrUpdateAsync(user,productId, quantity,variation));
-            return _serviceErrorProvider.IsSuccess ? Ok() : BadRequest(_serviceErrorProvider.Errors);
-        }
-        [HttpPost]
-        public async Task<IActionResult> UpdateQuantity(int cartId, int quantity)
-        {
-            var user = _serviceErrorProvider.AddServiceResponse(() => _identityService.GetCurrentUserAsync());
-            _serviceErrorProvider.AddServiceResponse(() => _shoppingCartService.UpdateCartItemQuantity(user,cartId, quantity));
-            return _serviceErrorProvider.IsSuccess ? Ok() : BadRequest(_serviceErrorProvider.Errors);
-        }
-        [HttpPost]
-        public async Task<IActionResult> Delete(int cartId)
-        {
-            var user = _serviceErrorProvider.AddServiceResponse(() => _identityService.GetCurrentUserAsync());
-            _serviceErrorProvider.AddServiceResponse(() => _shoppingCartService.DeleteCartItem(user, cartId));
-            return _serviceErrorProvider.IsSuccess ? Ok() : BadRequest(_serviceErrorProvider.Errors);
-        }
-        public async Task<IActionResult> GetList()
-        {
-            var user = _serviceErrorProvider.AddServiceResponse(() => _identityService.GetCurrentUserAsync());
-            var response = _serviceErrorProvider.AddServiceResponse(()=>_shoppingCartService.GetListAsync(user));
-            return _serviceErrorProvider.IsSuccess ? Ok( response.Select(x=>_mapper.Map<ShoppingCartItem,ShoppingCartItemValueVM>(x)).ToList()) : BadRequest(_serviceErrorProvider.Errors);
-        }
+    public ShoppingCartController(
+        IShoppingCartService shoppingCartService,
+        IServiceErrorContainer errorContainer,
+        IIdentityService identityService)
+    {
+        _shoppingCartService = shoppingCartService;
+        _errorContainer = errorContainer;
+        _identityService = identityService;
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> AddOrUpdate(int productId, int quantity, Dictionary<string, string> variation)
+    {
+        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
+        await _errorContainer.ExecuteAsync(() => _shoppingCartService.AddOrUpdateAsync(user!, productId, quantity, variation));
+        return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> UpdateQuantity(int cartId, int quantity)
+    {
+        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
+        await _errorContainer.ExecuteAsync(() => _shoppingCartService.UpdateCartItemQuantityAsync(user!, cartId, quantity));
+        return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Delete(int cartId)
+    {
+        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
+        await _errorContainer.ExecuteAsync(() => _shoppingCartService.DeleteCartItemAsync(user!, cartId));
+        return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
+    }
+
+    public async Task<IActionResult> GetList()
+    {
+        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
+        var response = await _errorContainer.ExecuteAsync(() => _shoppingCartService.GetListAsync(user!));
+        return _errorContainer.IsSuccess
+            ? Ok(response!.Select(x => x.ToVM()).ToList())
+            : BadRequest(_errorContainer.Errors);
     }
 }

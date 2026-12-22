@@ -1,36 +1,38 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using ServiceLayer.Base.Services;
+using Ecommerce.Application.Abstractions.Services;
+using Microsoft.AspNetCore.Mvc;
 
-namespace Ecommerce.Controllers
+namespace Ecommerce.Controllers;
+
+public class EmailController : Controller
 {
-    public class EmailController : Controller
-    {
-        readonly IOrderService _orderService;
-        readonly IIdentityService _identityService;
-        public EmailController(IOrderService orderService, IIdentityService identityService)
-        {
-            _orderService = orderService;
-            _identityService = identityService;
-        }
+    private readonly IOrderService _orderService;
 
-        public IActionResult Index()
-        {
-            return View();
-        }
-        public async Task<IActionResult> ConfirmationEmail(string token,string userId) {
-            ViewData["token"] = token;
-            ViewData["userId"] = userId;
-            return View(); 
-        }
-        public async Task<IActionResult> OrderEmail(int id)
-        {
-            return View(await _orderService.GetOrder(id));
-        }
-        public async Task<IActionResult> ResetPasswordEmail(string token,string userId)
-        {
-            ViewData["token"] = token;
-            ViewData["userId"] = userId;
-            return View();
-        }
+    public EmailController(IOrderService orderService)
+    {
+        _orderService = orderService;
+    }
+
+    public IActionResult Index()
+    {
+        return View();
+    }
+
+    public IActionResult ConfirmationEmail(string token, string userId)
+    {
+        ViewData["token"] = token;
+        ViewData["userId"] = userId;
+        return View();
+    }
+
+    public async Task<IActionResult> OrderEmail(int id)
+    {
+        return View(await _orderService.GetOrderAsync(id));
+    }
+
+    public IActionResult ResetPasswordEmail(string token, string userId)
+    {
+        ViewData["token"] = token;
+        ViewData["userId"] = userId;
+        return View();
     }
 }

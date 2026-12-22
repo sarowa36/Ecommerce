@@ -1,28 +1,27 @@
-﻿using AutoMapper;
-using EntityLayer.ViewModels.Anonym.CategoryController;
+using Ecommerce.Application.Abstractions.Services;
+using Ecommerce.Application.Common.Results;
+using Ecommerce.Application.Mappings;
 using Microsoft.AspNetCore.Mvc;
-using ServiceLayer.Base;
-using ServiceLayer.Base.Services;
 
-namespace Ecommerce.Areas.Anonym.Controllers
+namespace Ecommerce.Areas.Anonym.Controllers;
+
+[Area("Anonym")]
+public class CategoryController : Controller
 {
-    [Area("Anonym")]
-    public class CategoryController : Controller
-    {
-        readonly ICategoryService _categoryService;
-        readonly IServiceErrorContainer _errorContainer;
-        readonly IMapper _mapper;
-        public CategoryController(ICategoryService categoryService, IServiceErrorContainer errorContainer, IMapper mapper)
-        {
-            _categoryService = categoryService;
-            _errorContainer = errorContainer;
-            _mapper = mapper;
-        }
+    private readonly ICategoryService _categoryService;
+    private readonly IServiceErrorContainer _errorContainer;
 
-        public async Task<IActionResult> GetList()
-        {
-            var categories =_errorContainer.AddServiceResponse(()=>_categoryService.GetAll());
-            return _errorContainer.IsSuccess ? Ok(_mapper.Map<List<CategoryListValueVM>>(categories)) :BadRequest(_errorContainer.Errors);
-        }
+    public CategoryController(ICategoryService categoryService, IServiceErrorContainer errorContainer)
+    {
+        _categoryService = categoryService;
+        _errorContainer = errorContainer;
+    }
+
+    public async Task<IActionResult> GetList()
+    {
+        var categories = await _errorContainer.ExecuteAsync(() => _categoryService.GetAllAsync());
+        return _errorContainer.IsSuccess
+            ? Ok(categories!.Select(x => x.ToListValueVM()).ToList())
+            : BadRequest(_errorContainer.Errors);
     }
 }

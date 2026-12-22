@@ -1,0 +1,284 @@
+using Ecommerce.Application.Common.Models;
+using Ecommerce.Application.DTOs.Addresses;
+using Ecommerce.Application.DTOs.Categories;
+using Ecommerce.Application.DTOs.CustomerSaves;
+using Ecommerce.Application.DTOs.Products;
+using Ecommerce.Application.ViewModels.Addresses;
+using Ecommerce.Application.ViewModels.Auth;
+using Ecommerce.Application.ViewModels.Categories;
+using Ecommerce.Application.ViewModels.Common;
+using Ecommerce.Application.ViewModels.CustomerSaves;
+using Ecommerce.Application.ViewModels.OrderRefunds;
+using Ecommerce.Application.ViewModels.Orders;
+using Ecommerce.Application.ViewModels.Products;
+using Ecommerce.Application.ViewModels.ShoppingCart;
+using Ecommerce.Domain.Entities;
+using Ecommerce.Domain.ValueObjects;
+
+namespace Ecommerce.Application.Mappings;
+
+public static class MappingExtensions
+{
+    // Variations
+    public static SelectedProductVariationVM ToVM(this SelectedProductVariation source) => new()
+    {
+        Id = source.Id,
+        Name = source.Name,
+        Value = source.Value
+    };
+
+    public static SelectedProductVariationVM ToVM(this CookieSelectedProductVariation source) => new()
+    {
+        Id = source.Id,
+        Name = source.Name,
+        Value = source.Value
+    };
+
+    public static SelectedProductVariation ToDomain(this CookieSelectedProductVariation source) => new()
+    {
+        Id = source.Id,
+        Name = source.Name,
+        Value = source.Value
+    };
+
+    // Auth / User
+    public static GetUserVM ToGetUserVM(this ApplicationUser user, List<string> roles) => new()
+    {
+        Name = user.Name,
+        Surname = user.Surname,
+        PhoneNumber = user.PhoneNumber,
+        Roles = roles
+    };
+
+    // Categories
+    public static Category ToEntity(this CreateCategoryDTO dto) => new()
+    {
+        Name = dto.Name,
+        ParentId = dto.ParentId
+    };
+
+    public static Category ApplyTo(this UpdateCategoryDTO dto, Category entity)
+    {
+        entity.Name = dto.Name;
+        entity.ParentId = dto.ParentId;
+        return entity;
+    }
+
+    public static CategoryListValueVM ToListValueVM(this Category category) => new()
+    {
+        Id = category.Id,
+        Name = category.Name,
+        ParentId = category.ParentId,
+        SortIndex = category.SortIndex,
+        Childrens = category.Childrens?.Select(x => x.ToListValueVM()).ToList() ?? new List<CategoryListValueVM>()
+    };
+
+    public static CategoryUpdateVM ToUpdateVM(this Category category) => new()
+    {
+        Id = category.Id,
+        Name = category.Name,
+        ParentId = category.ParentId
+    };
+
+    // Products
+    public static Product ToEntity(this CreateProductDTO dto) => new()
+    {
+        Name = dto.Name,
+        Description = dto.Description,
+        Price = dto.Price,
+        CategoryId = dto.CategoryId,
+        Variation = dto.Variation
+    };
+
+    public static Product ApplyTo(this UpdateProductDTO dto, Product entity)
+    {
+        entity.Name = dto.Name;
+        entity.Description = dto.Description;
+        entity.Price = dto.Price;
+        entity.CategoryId = dto.CategoryId;
+        entity.Variation = dto.Variation;
+        return entity;
+    }
+
+    public static ListProductValueVM ToListValueVM(this Product product) => new()
+    {
+        Id = product.Id.ToString(),
+        Name = product.Name,
+        Price = product.Price,
+        Image = product.Images.FirstOrDefault()
+    };
+
+    public static UpdateProductVM ToUpdateVM(this Product product) => new()
+    {
+        Id = product.Id,
+        Name = product.Name,
+        Description = product.Description,
+        Price = product.Price,
+        CategoryId = product.CategoryId,
+        Images = product.Images,
+        Variation = product.Variation
+    };
+
+    public static GetProductValueVM ToGetValueVM(this Product product) => new()
+    {
+        Id = product.Id.ToString(),
+        Name = product.Name,
+        Price = product.Price,
+        Images = product.Images,
+        Variation = product.Variation,
+        CategoryId = product.CategoryId,
+        Description = product.Description
+    };
+
+    // Addresses
+    public static UserAddress ToEntity(this CreateAddressDTO dto) => new()
+    {
+        Name = dto.Name,
+        CityId = dto.CityId,
+        DistrictId = dto.DistrictId,
+        Zip = int.TryParse(dto.Zip, out var zip) ? zip : 0,
+        Detail = dto.Detail
+    };
+
+    public static UserAddress ToEntity(this UpdateAddressDTO dto) => new()
+    {
+        Id = dto.Id,
+        Name = dto.Name,
+        CityId = dto.CityId,
+        DistrictId = dto.DistrictId,
+        Zip = int.TryParse(dto.Zip, out var zip) ? zip : 0,
+        Detail = dto.Detail
+    };
+
+    public static AddressListValueVM ToListValueVM(this UserAddress address) => new()
+    {
+        Id = address.Id,
+        Name = address.Name,
+        CityId = address.CityId,
+        DistrictId = address.DistrictId,
+        Zip = address.Zip,
+        Detail = address.Detail
+    };
+
+    // Customer Saves
+    public static CustomerSave ToEntity(this CreateCustomerSaveDTO dto) => new()
+    {
+        Name = dto.Name,
+        Items = dto.ProductId.HasValue
+            ? new List<CustomerSaveItem> { new() { ProductId = dto.ProductId.Value } }
+            : new List<CustomerSaveItem>()
+    };
+
+    public static CustomerSave ApplyTo(this UpdateCustomerSaveDTO dto, CustomerSave entity)
+    {
+        entity.Name = dto.Name;
+        return entity;
+    }
+
+    public static CustomerSaveVM ToVM(this CustomerSave save) => new()
+    {
+        Id = save.Id,
+        Name = save.Name,
+        Items = save.Items?.Select(x => x.ToVM()).ToList() ?? new List<CustomerSaveItemVM>()
+    };
+
+    public static CustomerSaveItemVM ToVM(this CustomerSaveItem item) => new()
+    {
+        Id = item.Id,
+        Product = item.Product != null
+            ? new CustomerSaveItemProductVM
+            {
+                Id = item.Product.Id,
+                Name = item.Product.Name,
+                Images = item.Product.Images
+            }
+            : null!
+    };
+
+    // Orders
+    public static UserOrderVM ToUserOrderVM(this Order order) => new()
+    {
+        Id = order.Id,
+        OrderItems = order.OrderItems?.Select(x => x.ToUserOrderItemVM()).ToList() ?? new List<UserOrderItemVM>(),
+        TotalPrice = order.TotalPrice,
+        PaidPrice = order.PaidPrice,
+        CargoCode = order.CargoCode,
+        OrderStatus = order.OrderStatus,
+        CreateDate = order.CreateDate,
+        Address = order.Address,
+        TargetName = order.TargetName,
+        TargetPhone = order.TargetPhone
+    };
+
+    public static UserOrderItemVM ToUserOrderItemVM(this OrderItem item) => new()
+    {
+        Id = item.Id,
+        ProductId = item.ProductId,
+        ProductName = item.ProductName,
+        ProductImage = item.ProductImage,
+        Price = item.Price,
+        Quantity = item.Quantity,
+        RefundableQuantity = item.RefundableQuantity,
+        OrderItemStatus = item.OrderItemStatus,
+        Variation = item.Variation?.Select(x => x.ToVM()).ToList() ?? new List<SelectedProductVariationVM>()
+    };
+
+    // Order Refunds
+    public static AdminOrderRefundVM ToAdminVM(this OrderRefund refund) => new()
+    {
+        Id = refund.Id,
+        RefundItems = refund.OrderRefundOrderItems?.Select(x => x.OrderItem.ToAdminRefundItemVM()).ToList() ?? new List<AdminOrderRefundItemVM>(),
+        TotalRefundAmount = refund.TotalRefundAmount,
+        CreateDate = refund.CreateDate,
+        OrderRefundStatus = refund.OrderRefundStatus,
+        UserMessage = refund.UserMessage,
+        SellerResponse = refund.SellerResponse,
+        CargoCode = refund.CargoCode
+    };
+
+    public static AdminOrderRefundItemVM ToAdminRefundItemVM(this OrderItem item) => new()
+    {
+        Id = item.Id,
+        ProductId = item.ProductId,
+        ProductName = item.ProductName,
+        ProductImage = item.ProductImage,
+        Price = item.Price,
+        Quantity = item.Quantity,
+        Variation = item.Variation?.Select(x => x.ToVM()).ToList() ?? new List<SelectedProductVariationVM>()
+    };
+
+    public static UserOrderRefundVM ToUserVM(this OrderRefund refund) => new()
+    {
+        Id = refund.Id,
+        RefundItems = refund.OrderRefundOrderItems?.Select(x => x.OrderItem.ToUserRefundItemVM()).ToList() ?? new List<UserOrderRefundItemVM>(),
+        TotalRefundAmount = refund.TotalRefundAmount,
+        CreateDate = refund.CreateDate,
+        OrderRefundStatus = refund.OrderRefundStatus,
+        UserMessage = refund.UserMessage,
+        SellerResponse = refund.SellerResponse,
+        CargoCode = refund.CargoCode
+    };
+
+    public static UserOrderRefundItemVM ToUserRefundItemVM(this OrderItem item) => new()
+    {
+        Id = item.Id,
+        ProductId = item.ProductId,
+        ProductName = item.ProductName,
+        ProductImage = item.ProductImage,
+        Price = item.Price,
+        Quantity = item.Quantity,
+        Variation = item.Variation?.Select(x => x.ToVM()).ToList() ?? new List<SelectedProductVariationVM>()
+    };
+
+    // Shopping Cart
+    public static ShoppingCartItemValueVM ToVM(this ShoppingCartItem item) => new()
+    {
+        Id = item.Id,
+        ProductId = item.ProductId,
+        ProductImage = item.Product?.Images.FirstOrDefault(),
+        ProductName = item.Product?.Name ?? string.Empty,
+        ProductPrice = item.Product?.Price ?? 0,
+        Quantity = item.Quantity,
+        Variation = item.Variation?.Select(x => x.ToVM()).ToList() ?? new List<SelectedProductVariationVM>()
+    };
+}

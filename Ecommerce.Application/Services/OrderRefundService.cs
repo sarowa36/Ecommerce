@@ -1,0 +1,225 @@
+using Ecommerce.Application.Abstractions.Persistence;
+using Ecommerce.Application.Abstractions.Persistence.Repositories;
+using Ecommerce.Application.Abstractions.Services;
+using Ecommerce.Application.Common.Results;
+using Ecommerce.Application.DTOs.OrderRefunds;
+using Ecommerce.Domain.Entities;
+using Ecommerce.Domain.Enums;
+
+namespace Ecommerce.Application.Services;
+
+public class OrderRefundService : IOrderRefundService
+{
+    private readonly IOrderItemRepository _orderItemRepository;
+    private readonly IOrderRefundRepository _orderRefundRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IPaymentService _paymentService;
+    private readonly IServiceErrorContainer _errorContainer;
+
+    public OrderRefundService(
+        IOrderItemRepository orderItemRepository,
+        IOrderRefundRepository orderRefundRepository,
+        IUnitOfWork unitOfWork,
+        IPaymentService paymentService,
+        IServiceErrorContainer errorContainer)
+    {
+        _orderItemRepository = orderItemRepository;
+        _orderRefundRepository = orderRefundRepository;
+        _unitOfWork = unitOfWork;
+        _paymentService = paymentService;
+        _errorContainer = errorContainer;
+    }
+
+    public async Task<OrderRefund?> CreateRefundAsync(CreateOrderRefundDTO model, string userId)
+    {
+        var refundItems = await _orderItemRepository.GetByIdsForUserWithOrderAsync(model.Items.Keys, userId);
+
+        if (refundItems == null || refundItems.Count == 0)
+        {
+            _errorContainer.AddModelOnlyError("Order Items not found");
+            return null;
+        }
+
+        var firstOrder = refundItems[0].Order;
+        if (DateTime.Now - firstOrder.CreateDate > TimeSpan.FromDays(22))
+        {
+            _errorContainer.AddModelOnlyError("Acceptable Refund time is passed");
+            return null;
+        }
+
+        if (!refundItems.All(x =>
+                x.OrderItemStatus == OrderItemStatus.NotOnRefundProccess
+                && x.Order.OrderStatus == OrderStatus.Delivered
+                && x.OrderId == firstOrder.Id)
+            || firstOrder.OrderStatus != OrderStatus.Delivered)
+        {
+            _errorContainer.AddModelOnlyError("You cant create refund request");
+            return null;
+        }
+
+        if (refundItems.Any(x => model.Items[x.Id] <= 0 || x.RefundableQuantity - model.Items[x.Id] < 0))
+        {
+            _errorContainer.AddModelOnlyError("You are entered higher quantity than avaliable quantity");
+            return null;
+        }
+
+        foreach (var item in refundItems)
+        {
+            item.OrderItemStatus = OrderItemStatus.OnRefundProccess;
+            item.RefundableQuantity -= model.Items[item.Id];
+        }
+
+        var refundOrder = new OrderRefund
+        {
+            OrderRefundOrderItems = refundItems
+                .Select(x => new OrderRefundM2MOrderItem
+                {
+                    OrderItemId = x.Id,
+                    ItemQuantity = model.Items[x.Id]
+                })
+                .ToList(),
+            TotalRefundAmount = refundItems.Sum(x => model.Items[x.Id] * x.Price),
+            UserId = userId,
+            UserMessage = model.Message,
+            OrderRefundStatus = OrderRefundStatus.WaitingApprove,
+            OrderId = firstOrder.Id
+        };
+
+        await _orderRefundRepository.AddAsync(refundOrder);
+        _orderItemRepository.UpdateRange(refundItems);
+        await _unitOfWork.SaveChangesAsync();
+        return refundOrder;
+    }
+
+    public async Task<List<OrderRefund>> GetUserRefundsAsync(string userId, int? index = null, int? count = null)
+    {
+        return await _orderRefundRepository.GetUserRefundsWithItemsAsync(userId, index, count);
+    }
+
+    public async Task<List<OrderRefund>> GetAllRefundsAsync(OrderRefundStatus? status = null, int? index = null, int? count = null)
+    {
+        return await _orderRefundRepository.GetAllRefundsWithItemsAsync(status, index, count);
+    }
+
+    public async Task<OrderRefund?> GetOrderRefundAsync(int id)
+    {
+        var orderRefund = await _orderRefundRepository.GetByIdWithOrderAsync(id);
+        if (orderRefund == null)
+            _errorContainer.AddModelOnlyError("Order Refund not exist");
+
+        return orderRefund;
+    }
+
+    public async Task CancelRefundAsync(int id, string userId)
+    {
+        var orderRefund = await _orderRefundRepository.GetByIdWithItemsAsync(id, userId);
+        if (orderRefund == null)
+        {
+            _errorContainer.AddModelOnlyError("Refund Not Found Or Approved");
+            return;
+        }
+
+        if (orderRefund.OrderRefundStatus != OrderRefundStatus.WaitingApprove)
+        {
+            _errorContainer.AddModelOnlyError("Refund cant cancel");
+            return;
+        }
+
+        foreach (var relation in orderRefund.OrderRefundOrderItems)
+        {
+            relation.OrderItem.OrderItemStatus = OrderItemStatus.NotOnRefundProccess;
+            relation.OrderItem.RefundableQuantity += relation.ItemQuantity;
+        }
+
+        orderRefund.OrderRefundStatus = OrderRefundStatus.Canceled;
+        _orderRefundRepository.Update(orderRefund);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task IgnoreRefundAsync(int id)
+    {
+        var orderRefund = await _orderRefundRepository.GetByIdWithItemsAsync(id);
+        if (orderRefund == null ||
+            (orderRefund.OrderRefundStatus != OrderRefundStatus.ApprovedAndWaitingDelivery
+             && orderRefund.OrderRefundStatus != OrderRefundStatus.WaitingApprove))
+        {
+            _errorContainer.AddModelOnlyError("Order Refund not found");
+            return;
+        }
+
+        foreach (var relation in orderRefund.OrderRefundOrderItems)
+        {
+            relation.OrderItem.OrderItemStatus = OrderItemStatus.NotOnRefundProccess;
+            relation.OrderItem.RefundableQuantity += relation.ItemQuantity;
+        }
+
+        orderRefund.OrderRefundStatus = OrderRefundStatus.Ignored;
+        _orderRefundRepository.Update(orderRefund);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task ApproveRefundAsync(int id, string cargoCode)
+    {
+        var orderRefund = await _orderRefundRepository.FirstOrDefaultAsync(
+            x => x.Id == id && x.OrderRefundStatus == OrderRefundStatus.WaitingApprove);
+
+        if (orderRefund == null)
+        {
+            _errorContainer.AddModelOnlyError("Order Refund not found");
+            return;
+        }
+
+        orderRefund.OrderRefundStatus = OrderRefundStatus.ApprovedAndWaitingDelivery;
+        orderRefund.CargoCode = cargoCode;
+        _orderRefundRepository.Update(orderRefund);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task AcceptRefundWithPaymentAsync(int id)
+    {
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            var orderRefund = await _orderRefundRepository.GetByIdWithOrderAsync(id);
+            if (orderRefund == null)
+            {
+                _errorContainer.AddModelOnlyError("Order Refund not exist");
+                await _unitOfWork.RollbackTransactionAsync();
+                return;
+            }
+
+            var paymentResult = await _paymentService.RefundOrderAsync(orderRefund);
+            if (!_errorContainer.IsSuccess || !paymentResult.IsSuccess)
+            {
+                await _unitOfWork.RollbackTransactionAsync();
+                return;
+            }
+
+            orderRefund.OrderRefundStatus = OrderRefundStatus.Accepted;
+            orderRefund.RefundResult = paymentResult.RawJson;
+            _orderRefundRepository.Update(orderRefund);
+            await _unitOfWork.SaveChangesAsync();
+
+            await _unitOfWork.CommitTransactionAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            throw;
+        }
+    }
+
+    public async Task UpdateSellerMessageAsync(int id, string message)
+    {
+        var orderRefund = await _orderRefundRepository.GetByIdAsync(id);
+        if (orderRefund == null)
+        {
+            _errorContainer.AddModelOnlyError("Order Refund Not Found");
+            return;
+        }
+
+        orderRefund.SellerResponse = message;
+        _orderRefundRepository.Update(orderRefund);
+        await _unitOfWork.SaveChangesAsync();
+    }
+}
