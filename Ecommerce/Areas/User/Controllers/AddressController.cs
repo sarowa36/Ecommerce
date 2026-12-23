@@ -76,4 +76,12 @@ public class AddressController : Controller
             ? Ok(addresses!.Select(x => x.ToListValueVM()).ToList())
             : BadRequest(_errorContainer.Errors);
     }
+
+    [HttpPost]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
+        await _errorContainer.ExecuteAsync(() => _userAddressService.DeleteAddressAsync(user!, id));
+        return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
+    }
 }

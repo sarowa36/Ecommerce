@@ -46,6 +46,19 @@ public class UserAddressService : IUserAddressService
         await _unitOfWork.SaveChangesAsync();
     }
 
+    public async Task DeleteAddressAsync(ApplicationUser user, int addressId)
+    {
+        var address = await _userAddressRepository.FirstOrDefaultAsync(x => x.Id == addressId && x.UserId == user.Id);
+        if (address == null)
+        {
+            _errorContainer.AddModelOnlyError("Address not found");
+            return;
+        }
+
+        _userAddressRepository.Remove(address);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
     public async Task<List<UserAddress>> GetListAsync(ApplicationUser user)
     {
         return await _userAddressRepository.GetListAsync(x => x.UserId == user.Id);

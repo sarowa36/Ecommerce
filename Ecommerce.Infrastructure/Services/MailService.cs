@@ -1,12 +1,14 @@
 using Ecommerce.Application.Abstractions.Services;
 using Ecommerce.Domain.Entities;
+using MailKit.Net.Smtp;
+using MailKit.Security;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Configuration;
-using System.Net;
-using System.Net.Mail;
+using MimeKit;
 using System.Net.Mime;
-using System.Text;
+using ContentDisposition = MimeKit.ContentDisposition;
+using ContentType = MimeKit.ContentType;
 
 namespace Ecommerce.Infrastructure.Services;
 
@@ -16,6 +18,8 @@ public class MailService : IMailService
     private readonly IWebHostEnvironment _webHostEnvironment;
     private readonly IEmailTemplateRenderer _templateRenderer;
     private static readonly FileExtensionContentTypeProvider ContentTypeProvider = new();
+
+    private sealed record InlineImage(string FilePath, string ContentId, string FileName, string MimeType);
 
     public MailService(
         IConfiguration configuration,
@@ -39,7 +43,7 @@ public class MailService : IMailService
     public async Task SendApprovedOrderMailAsync(string to, Order order)
     {
         var body = await _templateRenderer.RenderOrderEmailAsync(order);
-        var linkedImages = new List<LinkedResource>();
+        var linkedImages = new List<InlineImage>();
 
         foreach (var group in order.OrderItems.GroupBy(x => x.ProductId))
         {
@@ -54,12 +58,11 @@ public class MailService : IMailService
             if (!ContentTypeProvider.TryGetContentType(fullPath, out var mimeType))
                 mimeType = MediaTypeNames.Application.Octet;
 
-            var resource = new LinkedResource(fullPath, mimeType)
-            {
-                ContentId = $"product_{item.ProductId}"
-            };
-            resource.ContentType.Name = item.ProductName + Path.GetExtension(item.ProductImage);
-            linkedImages.Add(resource);
+            linkedImages.Add(new InlineImage(
+                fullPath,
+                $"product_{item.ProductId}",
+                item.ProductName + Path.GetExtension(item.ProductImage),
+                mimeType));
         }
 
         await SendMailAsync(new[] { to }, "Siparişiniz onaylandı", body, linkedImages);
@@ -74,64 +77,60 @@ public class MailService : IMailService
         await SendMailAsync(new[] { user.Email }, "Şifre yenileme isteği", body);
     }
 
-    private async Task SendMailAsync(string[] tos, string subject, string body, List<LinkedResource>? images = null)
+    private async Task SendMailAsync(string[] tos, string subject, string body, List<InlineImage>? images = null)
     {
         var username = _configuration["Mail:Username"] ?? string.Empty;
         var password = _configuration["Mail:Password"] ?? string.Empty;
         var host = _configuration["Mail:Host"] ?? string.Empty;
+        var port = _configuration.GetValue<int>("Mail:Port", 465);
 
-        using var mail = new MailMessage
-        {
-            IsBodyHtml = true,
-            Subject = subject,
-            From = new MailAddress(username, "Salsha", Encoding.UTF8)
-        };
+        using var message = new MimeMessage();
+        message.From.Add(new MailboxAddress("Salsha", username));
 
         foreach (var to in tos)
-            mail.To.Add(to);
+            message.To.Add(MailboxAddress.Parse(to));
 
-        using var altView = AlternateView.CreateAlternateViewFromString(body, null, MediaTypeNames.Text.Html);
-        LinkedResource? logoResource = null;
+        message.Subject = subject;
 
-        try
+        var builder = new BodyBuilder
         {
-            var logoPath = Path.Combine(_webHostEnvironment.WebRootPath, "logo_white.png");
-            if (File.Exists(logoPath))
-            {
-                logoResource = new LinkedResource(logoPath, "image/png")
-                {
-                    ContentId = "logo_white"
-                };
-                logoResource.ContentType.Name = "logo_white.png";
-                altView.LinkedResources.Add(logoResource);
-            }
+            HtmlBody = body
+        };
 
-            if (images is { Count: > 0 })
-            {
-                foreach (var img in images)
-                    altView.LinkedResources.Add(img);
-            }
-
-            mail.AlternateViews.Add(altView);
-
-            using var smtp = new SmtpClient
-            {
-                Credentials = new NetworkCredential(username, password),
-                Port = 587,
-                EnableSsl = true,
-                Host = host
-            };
-
-            await smtp.SendMailAsync(mail);
+        var logoPath = Path.Combine(_webHostEnvironment.WebRootPath, "logo_white.png");
+        if (File.Exists(logoPath))
+        {
+            var logoBytes = await File.ReadAllBytesAsync(logoPath);
+            var logo = builder.LinkedResources.Add("logo_white.png", logoBytes, ContentType.Parse("image/png"));
+            logo.ContentId = "logo_white";
+            logo.ContentDisposition = new ContentDisposition(ContentDisposition.Inline);
         }
-        finally
+
+        if (images is { Count: > 0 })
         {
-            logoResource?.Dispose();
-            if (images is { Count: > 0 })
+            foreach (var img in images)
             {
-                foreach (var img in images)
-                    img.Dispose();
+                var bytes = await File.ReadAllBytesAsync(img.FilePath);
+                var resource = builder.LinkedResources.Add(img.FileName, bytes, ContentType.Parse(img.MimeType));
+                resource.ContentId = img.ContentId;
+                resource.ContentDisposition = new ContentDisposition(ContentDisposition.Inline);
             }
         }
+
+        message.Body = builder.ToMessageBody();
+
+        var socketOptions = port switch
+        {
+            465 => SecureSocketOptions.SslOnConnect,
+            587 => SecureSocketOptions.StartTls,
+            _ => SecureSocketOptions.Auto
+        };
+
+        using var smtp = new SmtpClient();
+        await smtp.ConnectAsync(host, port, socketOptions);
+        if (!string.IsNullOrWhiteSpace(username))
+            await smtp.AuthenticateAsync(username, password);
+        await smtp.SendAsync(new MailKit.SendRequest(message));
+        await smtp.DisconnectAsync(quit: true);
     }
 }

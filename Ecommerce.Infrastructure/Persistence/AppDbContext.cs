@@ -77,6 +77,28 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<OrderRefundM2MOrderItem>()
             .HasKey(x => new { x.OrderItemId, x.OrderRefundId });
 
+        modelBuilder.Entity<ProductReview>()
+            .HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<ProductReviewVote>()
+            .HasIndex(x => new { x.ProductReviewId, x.UserId })
+            .IsUnique();
+
+        modelBuilder.Entity<ProductReviewVote>()
+            .HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        modelBuilder.Entity<ProductQuestion>()
+            .HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.NoAction);
+
         base.OnModelCreating(modelBuilder);
     }
 
@@ -90,4 +112,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<Category> Categories { get; set; } = null!;
     public DbSet<CustomerSave> CustomerSaves { get; set; } = null!;
     public DbSet<CustomerSaveItem> CustomerSaveItems { get; set; } = null!;
+    public DbSet<ProductReview> ProductReviews { get; set; } = null!;
+    public DbSet<ProductReviewVote> ProductReviewVotes { get; set; } = null!;
+    public DbSet<ProductQuestion> ProductQuestions { get; set; } = null!;
+    public DbSet<ContactMessage> ContactMessages { get; set; } = null!;
 }

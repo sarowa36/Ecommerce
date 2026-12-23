@@ -20,6 +20,7 @@ public class IdentityController : Controller
     private readonly IValidator<LoginDTO> _loginValidator;
     private readonly IValidator<ForgotPasswordConfirmDTO> _forgotPasswordValidator;
     private readonly IValidator<ChangePasswordDTO> _changePasswordValidator;
+    private readonly IValidator<UpdateProfileDTO> _updateProfileValidator;
 
     public IdentityController(
         IIdentityService identityService,
@@ -30,7 +31,8 @@ public class IdentityController : Controller
         IValidator<RegisterDTO> registerValidator,
         IValidator<LoginDTO> loginValidator,
         IValidator<ForgotPasswordConfirmDTO> forgotPasswordValidator,
-        IValidator<ChangePasswordDTO> changePasswordValidator)
+        IValidator<ChangePasswordDTO> changePasswordValidator,
+        IValidator<UpdateProfileDTO> updateProfileValidator)
     {
         _identityService = identityService;
         _shoppingCartService = shoppingCartService;
@@ -41,6 +43,7 @@ public class IdentityController : Controller
         _loginValidator = loginValidator;
         _forgotPasswordValidator = forgotPasswordValidator;
         _changePasswordValidator = changePasswordValidator;
+        _updateProfileValidator = updateProfileValidator;
     }
 
     [HttpPost]
@@ -121,6 +124,16 @@ public class IdentityController : Controller
         var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
         await _errorContainer.ExecuteAsync(() => _identityService.ChangePasswordAsync(user!, model));
         return _errorContainer.IsSuccess ? Ok(new { redirect = "/Login" }) : BadRequest(_errorContainer.Errors);
+    }
+
+    [Authorize]
+    [HttpPost]
+    public async Task<IActionResult> UpdateProfile(UpdateProfileDTO model)
+    {
+        _errorContainer.BindValidation(await _updateProfileValidator.ValidateAsync(model));
+        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
+        await _errorContainer.ExecuteAsync(() => _identityService.UpdateProfileAsync(user!, model));
+        return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
 
     [Authorize]

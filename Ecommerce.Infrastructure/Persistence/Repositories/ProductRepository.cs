@@ -68,7 +68,10 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
 
         query = sort switch
         {
-            ProductSortByEnum.NewToOld or ProductSortByEnum.HigherRate => query.OrderByDescending(x => x.CreateDate),
+            ProductSortByEnum.NewToOld => query.OrderByDescending(x => x.CreateDate),
+            ProductSortByEnum.HigherRate => query
+                .OrderByDescending(x => x.Reviews.Any() ? x.Reviews.Average(r => (double)r.Rating) : 0)
+                .ThenByDescending(x => x.CreateDate),
             ProductSortByEnum.HigherPrice => query.OrderByDescending(x => x.Price),
             ProductSortByEnum.LowerPrice => query.OrderBy(x => x.Price),
             _ => query

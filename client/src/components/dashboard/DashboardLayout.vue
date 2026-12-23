@@ -11,6 +11,8 @@ const isAdminMode = computed(() => loginStore.user.roles.includes(UserRole.Admin
 const userMenuItems: DashboardMenuItemValue[] = [
   new DashboardMenuItemValue({ icon: 'user-pen', link: { name: router_names.user_profile }, text: 'Profile Detail' }),
   new DashboardMenuItemValue({ icon: 'box', link: { name: router_names.user_orders }, text: 'Orders' }),
+  new DashboardMenuItemValue({ icon: 'rotate-left', link: { name: router_names.user_order_refunds }, text: 'Order Refunds' }),
+  new DashboardMenuItemValue({ icon: 'circle-question', link: { name: router_names.user_questions }, text: 'My Questions' }),
   new DashboardMenuItemValue({ icon: 'map', link: { name: router_names.user_address }, text: 'Addresses' }),
   new DashboardMenuItemValue({ icon: 'bookmark', link: { name: router_names.user_savelist }, text: 'My Lists' }),
   new DashboardMenuItemValue({ icon: 'lock', link: { name: router_names.password_change }, text: 'Change Password' }),
@@ -29,6 +31,7 @@ const adminMenuItems: DashboardMenuItemValue[] = [
     ]
   }),
   new DashboardMenuItemValue({ icon: 'bag-shopping', link: { name: router_names.admin_order_list }, text: 'Orders' }),
+  new DashboardMenuItemValue({ icon: 'rotate-left', link: { name: router_names.admin_order_refunds_list }, text: 'Order Refunds' }),
   new DashboardMenuItemValue({
     icon: 'list',
     link: { name: router_names.admin_category_list },
@@ -37,6 +40,8 @@ const adminMenuItems: DashboardMenuItemValue[] = [
       new DashboardMenuItemValue({ icon: 'plus', text: 'Create', link: { name: router_names.admin_category_create } })
     ]
   }),
+  new DashboardMenuItemValue({ icon: 'circle-question', link: { name: router_names.admin_question_list }, text: 'Questions' }),
+  new DashboardMenuItemValue({ icon: 'envelope', link: { name: router_names.admin_contact_list }, text: 'Messages' }),
   new DashboardMenuItemValue({ icon: 'lock', link: { name: router_names.password_change }, text: 'Change Password' }),
   new DashboardMenuItemValue({ isHr: true }),
   new DashboardMenuItemValue({ icon: 'right-from-bracket', link: { name: router_names.logout }, text: 'Logout' })

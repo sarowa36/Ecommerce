@@ -23,6 +23,9 @@ public static class DependencyInjection
         services.AddScoped<IShoppingCartService, ShoppingCartService>();
         services.AddScoped<IUserAddressService, UserAddressService>();
         services.AddScoped<ICustomerSaveService, CustomerSaveService>();
+        services.AddScoped<IProductReviewService, ProductReviewService>();
+        services.AddScoped<IProductQuestionService, ProductQuestionService>();
+        services.AddScoped<IContactService, ContactService>();
 
         return services;
     }

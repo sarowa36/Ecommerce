@@ -9,4 +9,5 @@ public interface IOrderRepository : IRepository<Order>
     Task<Order?> GetUserOrderWithItemsAsync(string userId, int id, CancellationToken cancellationToken = default);
     Task<List<Order>> GetUserOrdersWithItemsAsync(string userId, int? index = null, int? count = null, CancellationToken cancellationToken = default);
     Task<List<Order>> GetAllOrdersWithItemsAsync(OrderStatus? orderStatus, int? index = null, int? count = null, CancellationToken cancellationToken = default);
+    Task<bool> HasUserDeliveredProductAsync(string userId, int productId, CancellationToken cancellationToken = default);
 }

@@ -8,12 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Ecommerce.Areas.User.Controllers;
 
-/// <summary>
-/// I shelved refund service for a while
-/// </summary>
 [Area("User")]
 [Authorize(Roles = "User")]
-[NonController]
 public class OrderRefundController : Controller
 {
     private readonly IServiceErrorContainer _errorContainer;

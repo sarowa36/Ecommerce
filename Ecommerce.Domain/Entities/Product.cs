@@ -18,4 +18,6 @@ public class Product : IIntIdentity, ISoftDeletable, ICreateDate
 
     public bool IsDeleted { get; set; }
     public DateTime CreateDate { get; set; }
+    public List<ProductReview> Reviews { get; set; } = new();
+    public List<ProductQuestion> Questions { get; set; } = new();
 }

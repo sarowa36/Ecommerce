@@ -48,6 +48,15 @@ public class OrderRefundRepository : GenericRepository<OrderRefund>, IOrderRefun
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
+    public Task<OrderRefund?> GetByIdWithOrderAndItemsAsync(int id, CancellationToken cancellationToken = default)
+    {
+        return Table
+            .Include(x => x.Order)
+            .Include(x => x.OrderRefundOrderItems)
+                .ThenInclude(x => x.OrderItem)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+    }
+
     public Task<OrderRefund?> GetByIdWithItemsAsync(int id, string? userId = null, CancellationToken cancellationToken = default)
     {
         IQueryable<OrderRefund> query = Table

@@ -13,17 +13,20 @@ namespace Ecommerce.Application.Services;
 public class ProductService : IProductService
 {
     private readonly IProductRepository _productRepository;
+    private readonly IProductReviewRepository _reviewRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IFileStorageService _fileStorageService;
     private readonly IServiceErrorContainer _errorContainer;
 
     public ProductService(
         IProductRepository productRepository,
+        IProductReviewRepository reviewRepository,
         IUnitOfWork unitOfWork,
         IFileStorageService fileStorageService,
         IServiceErrorContainer errorContainer)
     {
         _productRepository = productRepository;
+        _reviewRepository = reviewRepository;
         _unitOfWork = unitOfWork;
         _fileStorageService = fileStorageService;
         _errorContainer = errorContainer;
@@ -54,7 +57,19 @@ public class ProductService : IProductService
             sortKey,
             isDesc);
 
-        return (items.Select(x => x.ToListValueVM()).ToList(), totalCount);
+        var stats = await _reviewRepository.GetRatingStatsByProductIdsAsync(items.Select(x => x.Id));
+        var vms = items.Select(x =>
+        {
+            var vm = x.ToListValueVM();
+            if (stats.TryGetValue(x.Id, out var stat))
+            {
+                vm.Rating = stat.AverageRating;
+                vm.ReviewCount = stat.ReviewCount;
+            }
+            return vm;
+        }).ToList();
+
+        return (vms, totalCount);
     }
 
     public async Task<UpdateProductVM?> GetForUpdateAsync(int id)
@@ -107,13 +122,35 @@ public class ProductService : IProductService
             search,
             page);
 
-        return (items.Select(x => x.ToListValueVM()).ToList(), count);
+        var stats = await _reviewRepository.GetRatingStatsByProductIdsAsync(items.Select(x => x.Id));
+        var vms = items.Select(x =>
+        {
+            var vm = x.ToListValueVM();
+            if (stats.TryGetValue(x.Id, out var stat))
+            {
+                vm.Rating = stat.AverageRating;
+                vm.ReviewCount = stat.ReviewCount;
+            }
+            return vm;
+        }).ToList();
+
+        return (vms, count);
     }
 
     public async Task<GetProductValueVM?> GetByIdAsync(int id)
     {
         var product = await _productRepository.GetByIdAsync(id);
-        return product?.ToGetValueVM();
+        if (product == null)
+            return null;
+
+        var vm = product.ToGetValueVM();
+        var stats = await _reviewRepository.GetRatingStatsByProductIdsAsync(new[] { product.Id });
+        if (stats.TryGetValue(product.Id, out var stat))
+        {
+            vm.Rating = stat.AverageRating;
+            vm.ReviewCount = stat.ReviewCount;
+        }
+        return vm;
     }
 
     private async Task<List<string>> SaveImagesAsync(List<FileUploadItem> images)

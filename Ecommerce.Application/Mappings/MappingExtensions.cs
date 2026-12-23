@@ -7,10 +7,13 @@ using Ecommerce.Application.ViewModels.Addresses;
 using Ecommerce.Application.ViewModels.Auth;
 using Ecommerce.Application.ViewModels.Categories;
 using Ecommerce.Application.ViewModels.Common;
+using Ecommerce.Application.ViewModels.Contact;
 using Ecommerce.Application.ViewModels.CustomerSaves;
 using Ecommerce.Application.ViewModels.OrderRefunds;
 using Ecommerce.Application.ViewModels.Orders;
 using Ecommerce.Application.ViewModels.Products;
+using Ecommerce.Application.ViewModels.Questions;
+using Ecommerce.Application.ViewModels.Reviews;
 using Ecommerce.Application.ViewModels.ShoppingCart;
 using Ecommerce.Domain.Entities;
 using Ecommerce.Domain.ValueObjects;
@@ -190,6 +193,7 @@ public static class MappingExtensions
             {
                 Id = item.Product.Id,
                 Name = item.Product.Name,
+                Price = item.Product.Price,
                 Images = item.Product.Images
             }
             : null!
@@ -227,7 +231,7 @@ public static class MappingExtensions
     public static AdminOrderRefundVM ToAdminVM(this OrderRefund refund) => new()
     {
         Id = refund.Id,
-        RefundItems = refund.OrderRefundOrderItems?.Select(x => x.OrderItem.ToAdminRefundItemVM()).ToList() ?? new List<AdminOrderRefundItemVM>(),
+        RefundItems = refund.OrderRefundOrderItems?.Select(x => x.OrderItem.ToAdminRefundItemVM(x.ItemQuantity)).ToList() ?? new List<AdminOrderRefundItemVM>(),
         TotalRefundAmount = refund.TotalRefundAmount,
         CreateDate = refund.CreateDate,
         OrderRefundStatus = refund.OrderRefundStatus,
@@ -236,21 +240,21 @@ public static class MappingExtensions
         CargoCode = refund.CargoCode
     };
 
-    public static AdminOrderRefundItemVM ToAdminRefundItemVM(this OrderItem item) => new()
+    public static AdminOrderRefundItemVM ToAdminRefundItemVM(this OrderItem item, int refundedQuantity) => new()
     {
         Id = item.Id,
         ProductId = item.ProductId,
         ProductName = item.ProductName,
         ProductImage = item.ProductImage,
         Price = item.Price,
-        Quantity = item.Quantity,
+        Quantity = refundedQuantity,
         Variation = item.Variation?.Select(x => x.ToVM()).ToList() ?? new List<SelectedProductVariationVM>()
     };
 
     public static UserOrderRefundVM ToUserVM(this OrderRefund refund) => new()
     {
         Id = refund.Id,
-        RefundItems = refund.OrderRefundOrderItems?.Select(x => x.OrderItem.ToUserRefundItemVM()).ToList() ?? new List<UserOrderRefundItemVM>(),
+        RefundItems = refund.OrderRefundOrderItems?.Select(x => x.OrderItem.ToUserRefundItemVM(x.ItemQuantity)).ToList() ?? new List<UserOrderRefundItemVM>(),
         TotalRefundAmount = refund.TotalRefundAmount,
         CreateDate = refund.CreateDate,
         OrderRefundStatus = refund.OrderRefundStatus,
@@ -259,16 +263,98 @@ public static class MappingExtensions
         CargoCode = refund.CargoCode
     };
 
-    public static UserOrderRefundItemVM ToUserRefundItemVM(this OrderItem item) => new()
+    public static UserOrderRefundItemVM ToUserRefundItemVM(this OrderItem item, int refundedQuantity) => new()
     {
         Id = item.Id,
         ProductId = item.ProductId,
         ProductName = item.ProductName,
         ProductImage = item.ProductImage,
         Price = item.Price,
-        Quantity = item.Quantity,
+        Quantity = refundedQuantity,
         Variation = item.Variation?.Select(x => x.ToVM()).ToList() ?? new List<SelectedProductVariationVM>()
     };
+
+    // Reviews
+    public static ProductReviewVM ToVM(this ProductReview review, string? currentUserId) => new()
+    {
+        Id = review.Id,
+        ProductId = review.ProductId,
+        UserName = MaskFullName(review.User?.Name, review.User?.Surname),
+        Rating = review.Rating,
+        Comment = review.Comment,
+        CreateDate = review.CreateDate,
+        HelpfulCount = review.Votes?.Count(v => v.IsHelpful) ?? 0,
+        NotHelpfulCount = review.Votes?.Count(v => !v.IsHelpful) ?? 0,
+        UserVote = string.IsNullOrEmpty(currentUserId)
+            ? null
+            : review.Votes?.FirstOrDefault(v => v.UserId == currentUserId)?.IsHelpful,
+        IsOwner = !string.IsNullOrEmpty(currentUserId) && review.UserId == currentUserId
+    };
+
+    // Questions
+    public static ProductQuestionVM ToVM(this ProductQuestion question) => new()
+    {
+        Id = question.Id,
+        ProductId = question.ProductId,
+        UserName = MaskFullName(question.User?.Name, question.User?.Surname),
+        QuestionText = question.QuestionText,
+        AnswerText = question.AnswerText,
+        CreateDate = question.CreateDate,
+        AnsweredAt = question.AnsweredAt
+    };
+
+    public static UserProductQuestionVM ToUserVM(this ProductQuestion question) => new()
+    {
+        Id = question.Id,
+        ProductId = question.ProductId,
+        UserName = MaskFullName(question.User?.Name, question.User?.Surname),
+        QuestionText = question.QuestionText,
+        AnswerText = question.AnswerText,
+        CreateDate = question.CreateDate,
+        AnsweredAt = question.AnsweredAt,
+        ProductName = question.Product?.Name ?? string.Empty,
+        ProductImage = question.Product?.Images.FirstOrDefault()
+    };
+
+    public static AdminProductQuestionVM ToAdminVM(this ProductQuestion question) => new()
+    {
+        Id = question.Id,
+        ProductId = question.ProductId,
+        UserName = $"{question.User?.Name} {question.User?.Surname}".Trim(),
+        UserEmail = question.User?.Email ?? string.Empty,
+        QuestionText = question.QuestionText,
+        AnswerText = question.AnswerText,
+        CreateDate = question.CreateDate,
+        AnsweredAt = question.AnsweredAt,
+        ProductName = question.Product?.Name ?? string.Empty,
+        ProductImage = question.Product?.Images.FirstOrDefault()
+    };
+
+    // Contact Messages
+    public static ContactMessageVM ToVM(this ContactMessage message) => new()
+    {
+        Id = message.Id,
+        Name = message.Name,
+        Surname = message.Surname,
+        Phone = message.Phone,
+        Email = message.Email,
+        Subject = message.Subject,
+        Message = message.Message,
+        IsRead = message.IsRead,
+        CreateDate = message.CreateDate
+    };
+
+    private static string MaskFullName(string? name, string? surname)
+    {
+        static string MaskPart(string? s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return "***";
+            var trimmed = s.Trim();
+            return trimmed.Length <= 1 ? trimmed : trimmed[0] + new string('*', Math.Min(5, trimmed.Length - 1));
+        }
+
+        return $"{MaskPart(name)} {MaskPart(surname)}".Trim();
+    }
 
     // Shopping Cart
     public static ShoppingCartItemValueVM ToVM(this ShoppingCartItem item) => new()

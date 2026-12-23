@@ -144,6 +144,9 @@ watch(() => route.params.id, loadSave)
             >
               {{ item.product.name }}
             </RouterLink>
+            <div v-if="item.product.price != null" class="fw-semibold text-muted">
+              ${{ item.product.price }}
+            </div>
           </div>
           <div class="save_product_actions">
             <RouterLink

@@ -60,7 +60,10 @@ public class RazorEmailTemplateRenderer : IEmailTemplateRenderer
             RequestServices = _serviceProvider
         };
 
-        var actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
+        var routeData = new RouteData();
+        routeData.Values["controller"] = "Email";
+
+        var actionContext = new ActionContext(httpContext, routeData, new ActionDescriptor());
         var viewResult = _viewEngine.GetView(executingFilePath: null, viewPath: viewPath, isMainPage: true);
 
         if (!viewResult.Success)

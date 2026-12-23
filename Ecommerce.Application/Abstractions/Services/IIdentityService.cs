@@ -14,6 +14,7 @@ public interface IIdentityService
     Task<string> CreatePasswordResetTokenAsync(ApplicationUser user);
     Task ResetPasswordAsync(ApplicationUser user, string resetToken, string newPassword);
     Task ChangePasswordAsync(ApplicationUser user, ChangePasswordDTO model);
+    Task UpdateProfileAsync(ApplicationUser user, UpdateProfileDTO model);
     Task<ApplicationUser?> GetCurrentUserAsync();
     Task<ApplicationUser?> GetUserAsync(string usernameOrEmail);
     Task LogoutAsync();

@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { Tabs, Tab } from 'vue3-tabs-component'
-import { VChipGroup, VChip } from 'vuetify/components'
+import { VChipGroup, VChip, VRating } from 'vuetify/components'
 import { useToast } from 'vue-toastification'
 import Carousel from '@/components/Carousel.vue'
 import { ProductComponent, ProductComponentValue } from '@/components/productComponent'
@@ -13,9 +13,15 @@ import useCartStore from '@/stores/CartStore'
 import { useLoginStore } from '@/stores/LoginStore'
 import { useCategoryStore } from '@/stores/CategoryStore'
 import { useUiStore } from '@/stores/uiStore'
-import { customerSaveService, productService } from '@/services'
+import { customerSaveService, productService, questionService, reviewService } from '@/services'
 import { router_names } from '@/router'
-import type { CustomerSave, ProductDetail } from '@/types'
+import type {
+  ApiErrorMap,
+  CustomerSave,
+  ProductDetail,
+  ProductQuestionDto,
+  ProductReviewSummaryDto
+} from '@/types'
 
 const route = useRoute()
 const toast = useToast()
@@ -33,12 +39,30 @@ const product = ref<ProductDetail>({
   description: '',
   price: 0,
   categoryId: null,
-  variation: []
+  variation: [],
+  rating: 0,
+  reviewCount: 0
 })
 const bestSellers = ref<ProductComponentValue[]>([])
 const savedLists = ref<CustomerSave[]>([])
 const showListDropdown = ref(false)
 const showShareDropdown = ref(false)
+
+// Reviews state
+const reviewSummary = ref<ProductReviewSummaryDto>({
+  averageRating: 0,
+  reviewCount: 0,
+  canReview: false,
+  hasReviewed: false,
+  reviews: []
+})
+const reviewForm = ref({ rating: 5, comment: '' })
+const reviewErrors = ref<ApiErrorMap>({})
+
+// Questions state
+const questions = ref<ProductQuestionDto[]>([])
+const questionText = ref('')
+const questionErrors = ref<ApiErrorMap>({})
 
 const breadcrumbList = computed(() => {
   const parents = product.value.categoryId
@@ -55,12 +79,21 @@ const breadcrumbList = computed(() => {
     .concat([new BreadcrumbValue({ text: product.value.name })])
 })
 
-const currentProductId = computed(() => Number(product.value.id))
+const currentProductId = computed(() => Number(product.value.id || route.params.id))
 
 const isProductInList = (list: CustomerSave) =>
   list.items?.some((item) => item.product?.id === currentProductId.value) ?? false
 
 const isSavedAnywhere = computed(() => savedLists.value.some(isProductInList))
+
+const formatDate = (iso: string | null) => {
+  if (!iso) return ''
+  return new Date(iso).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  })
+}
 
 const loadProduct = async () => {
   const id = String(route.params.id || '')
@@ -72,6 +105,24 @@ const loadProduct = async () => {
     product.value = res.data
     const existingCartItem = cartStore.items.find((x) => x.productId === Number(res.data.id))
     productCartCount.value = existingCartItem?.quantity ?? 1
+  }
+}
+
+const loadReviews = async () => {
+  const id = String(route.params.id || '')
+  if (!id) return
+  const res = await reviewService.getByProduct(id)
+  if (res.isSuccess && res.data) {
+    reviewSummary.value = res.data
+  }
+}
+
+const loadQuestions = async () => {
+  const id = String(route.params.id || '')
+  if (!id) return
+  const res = await questionService.getByProduct(id)
+  if (res.isSuccess && Array.isArray(res.data)) {
+    questions.value = res.data
   }
 }
 
@@ -101,6 +152,55 @@ const addToCart = async () => {
   if (res.isSuccess) {
     await cartStore.loadCart()
     toast.success('Added to your cart.')
+  }
+}
+
+const submitReview = async () => {
+  reviewErrors.value = {}
+  const res = await reviewService.create({
+    productId: currentProductId.value,
+    rating: reviewForm.value.rating,
+    comment: reviewForm.value.comment
+  })
+  if (res.isSuccess) {
+    toast.success('Thank you for your review!')
+    reviewForm.value = { rating: 5, comment: '' }
+    await loadReviews()
+  } else {
+    reviewErrors.value = res.data || {}
+  }
+}
+
+const deleteReview = async (reviewId: number) => {
+  const res = await reviewService.remove(reviewId)
+  if (res.isSuccess) {
+    toast.success('Your review was deleted.')
+    await loadReviews()
+  }
+}
+
+const voteReview = async (reviewId: number, isHelpful: boolean) => {
+  if (!loginStore.isLogged) {
+    toast.warning('Please sign in to vote on reviews.')
+    return
+  }
+  const res = await reviewService.vote(reviewId, isHelpful)
+  if (res.isSuccess) {
+    await loadReviews()
+  }
+}
+
+const submitQuestion = async () => {
+  questionErrors.value = {}
+  const res = await questionService.ask({
+    productId: currentProductId.value,
+    questionText: questionText.value
+  })
+  if (res.isSuccess) {
+    toast.success('Question submitted! You can track answers in My Questions.')
+    questionText.value = ''
+  } else {
+    questionErrors.value = res.data || {}
   }
 }
 
@@ -142,16 +242,12 @@ const twitterShareUrl = computed(
   () => `https://twitter.com/intent/tweet?text=${encodeURIComponent(product.value.name)}&url=${encodeURIComponent(window.location.href)}`
 )
 
-onMounted(async () => {
-  await Promise.all([loadProduct(), loadBestSellers(), loadSavedLists()])
-})
+const loadAll = async () => {
+  await Promise.all([loadProduct(), loadReviews(), loadQuestions(), loadBestSellers(), loadSavedLists()])
+}
 
-watch(
-  () => route.params.id,
-  async () => {
-    await Promise.all([loadProduct(), loadBestSellers()])
-  }
-)
+onMounted(loadAll)
+watch(() => route.params.id, loadAll)
 </script>
 
 <template>
@@ -166,6 +262,21 @@ watch(
       <div class="col-lg-6 product_description">
         <h3 class="text_theme">{{ product.name }}</h3>
         <h4>${{ product.price }}</h4>
+
+        <div class="d-flex align-items-center gap-2 my-2">
+          <v-rating
+            :model-value="reviewSummary.averageRating"
+            color="orange-darken-2"
+            density="compact"
+            size="small"
+            half-increments
+            readonly
+          />
+          <span class="fw-semibold">{{ reviewSummary.averageRating.toFixed(1) }}</span>
+          <span class="text-muted small">
+            ({{ reviewSummary.reviewCount }} {{ reviewSummary.reviewCount === 1 ? 'review' : 'reviews' }})
+          </span>
+        </div>
 
         <div v-for="(variation, index) in product.variation || []" :key="variation.id || index" class="mt-3">
           <h6 class="text_theme mb-1">Select {{ variation.name }}</h6>
@@ -279,14 +390,143 @@ watch(
             <div v-if="product.description" v-html="product.description"></div>
             <p v-else class="text-muted">No detailed description available for this product.</p>
           </Tab>
-          <Tab name="Comments">
-            <div class="py-4 text-center text-muted">
-              No reviews yet. Customer reviews will be available soon.
+
+          <Tab :name="`Comments (${reviewSummary.reviewCount})`">
+            <div class="mb-4">
+              <div v-if="reviewSummary.canReview" class="theme_border bg-white p-4 rounded mb-4">
+                <h5 class="text_theme mb-2">Write a Review</h5>
+                <div class="mb-2 d-flex align-items-center gap-2">
+                  <span class="small text-muted">Your Rating:</span>
+                  <v-rating v-model="reviewForm.rating" color="orange-darken-2" density="compact" hover />
+                </div>
+                <textarea
+                  v-model="reviewForm.comment"
+                  class="form-control mb-2"
+                  rows="3"
+                  placeholder="Share your experience with this product..."
+                ></textarea>
+                <div v-if="reviewErrors.comment" class="text-danger small mb-2">{{ reviewErrors.comment }}</div>
+                <div v-if="reviewErrors.modelOnly" class="text-danger small mb-2">{{ reviewErrors.modelOnly }}</div>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm px-4"
+                  :disabled="uiStore.isLoading"
+                  @click="submitReview"
+                >
+                  Submit Review
+                </button>
+              </div>
+
+              <div v-else-if="reviewSummary.hasReviewed" class="alert alert-success py-2 small">
+                You have already submitted a review for this product.
+              </div>
+
+              <div v-else-if="loginStore.isLogged" class="alert alert-light border py-2 small text-muted">
+                Only verified customers who have received this product can write a review.
+              </div>
+
+              <div v-else class="alert alert-light border py-2 small d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="text-muted">Purchased this item? Sign in to leave a verified review.</span>
+                <RouterLink :to="{ name: router_names.login, query: { ReturnUrl: route.fullPath } }" class="btn btn-outline-primary btn-sm">
+                  Sign In
+                </RouterLink>
+              </div>
+            </div>
+
+            <div v-if="reviewSummary.reviews.length === 0" class="py-4 text-center text-muted">
+              No customer reviews yet.
+            </div>
+
+            <div v-else class="d-flex flex-column gap-3">
+              <div v-for="rev in reviewSummary.reviews" :key="rev.id" class="theme_border bg-white p-3 p-md-4 rounded">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <v-rating :model-value="rev.rating" color="orange-darken-2" density="compact" size="x-small" readonly />
+                    <span class="fw-medium">{{ rev.userName }}</span>
+                    <span class="text-muted small">· {{ formatDate(rev.createDate) }}</span>
+                  </div>
+                  <button
+                    v-if="rev.isOwner"
+                    type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    @click="deleteReview(rev.id)"
+                  >
+                    <FontAwesomeIcon icon="trash" class="me-1" />Delete
+                  </button>
+                </div>
+
+                <p class="theme_bg_3 p-3 rounded mb-2 white-space-pre-line">{{ rev.comment }}</p>
+
+                <div class="d-flex align-items-center gap-2 small">
+                  <span class="text-muted">Helpful?</span>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    :class="rev.userVote === true ? 'btn-primary' : 'btn-outline-secondary'"
+                    @click="voteReview(rev.id, true)"
+                  >
+                    <FontAwesomeIcon :icon="[rev.userVote === true ? 'fas' : 'far', 'thumbs-up']" class="me-1" />
+                    {{ rev.helpfulCount }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm"
+                    :class="rev.userVote === false ? 'btn-danger' : 'btn-outline-secondary'"
+                    @click="voteReview(rev.id, false)"
+                  >
+                    <FontAwesomeIcon :icon="[rev.userVote === false ? 'fas' : 'far', 'thumbs-down']" class="me-1" />
+                    {{ rev.notHelpfulCount }}
+                  </button>
+                </div>
+              </div>
             </div>
           </Tab>
-          <Tab name="Questions">
-            <div class="py-4 text-center text-muted">
-              No questions yet. Product Q&amp;A will be available soon.
+
+          <Tab :name="`Questions (${questions.length})`">
+            <div class="mb-4">
+              <div v-if="loginStore.isLogged" class="theme_border bg-white p-4 rounded mb-4">
+                <h5 class="text_theme mb-2">Ask a Question</h5>
+                <textarea
+                  v-model="questionText"
+                  class="form-control mb-2"
+                  rows="3"
+                  placeholder="Ask the seller about sizing, materials, delivery..."
+                ></textarea>
+                <div v-if="questionErrors.questionText" class="text-danger small mb-2">
+                  {{ questionErrors.questionText }}
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm px-4"
+                  :disabled="uiStore.isLoading"
+                  @click="submitQuestion"
+                >
+                  Submit Question
+                </button>
+              </div>
+              <div v-else class="alert alert-light border py-2 small d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="text-muted">Have a question about this product? Sign in to ask the seller.</span>
+                <RouterLink :to="{ name: router_names.login, query: { ReturnUrl: route.fullPath } }" class="btn btn-outline-primary btn-sm">
+                  Sign In
+                </RouterLink>
+              </div>
+            </div>
+
+            <div v-if="questions.length === 0" class="py-4 text-center text-muted">
+              No answered questions for this product yet.
+            </div>
+
+            <div v-else class="d-flex flex-column gap-3">
+              <div v-for="q in questions" :key="q.id" class="theme_border bg-white p-3 p-md-4 rounded">
+                <div class="small text-muted mb-1">{{ q.userName }} · {{ formatDate(q.createDate) }}</div>
+                <div class="fw-medium mb-2">{{ q.questionText }}</div>
+                <div v-if="q.answerText" class="question_answer_box p-3 rounded">
+                  <div class="small fw-semibold text_theme mb-1">
+                    Seller Answer <span v-if="q.answeredAt" class="fw-normal text-muted">· {{ formatDate(q.answeredAt) }}</span>
+                  </div>
+                  <div>{{ q.answerText }}</div>
+                </div>
+              </div>
             </div>
           </Tab>
         </Tabs>
@@ -405,6 +645,11 @@ watch(
 .share_circle_btn:hover {
   background: var(--first-color);
   color: white;
+}
+
+.question_answer_box {
+  background-color: var(--fifth-color);
+  border-left: 3px solid var(--first-color);
 }
 
 @media (max-width: 768px) {

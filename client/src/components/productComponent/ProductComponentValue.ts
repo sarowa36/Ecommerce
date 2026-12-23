@@ -1,12 +1,24 @@
 class ProductComponentValue {
-    id:number=0;
-    image: Array<string>=[];
-    name: string="";
-    price: string="";
-    star: string="5.0";
-    constructor(p?:ProductComponentValue){
-        if(p)
-        Object.assign(this,p)
+  id: number | string = 0
+  image: string | Array<string> = ''
+  name: string = ''
+  price: number | string = ''
+  rating: number = 0
+  reviewCount: number = 0
+  star: string = 'New'
+
+  constructor(p?: Partial<ProductComponentValue> | null) {
+    if (p) {
+      Object.assign(this, p)
+      if (typeof p.rating === 'number' && p.rating > 0) {
+        this.star = p.rating.toFixed(1)
+      } else if (p.star && p.star !== '5.0') {
+        this.star = p.star
+      } else {
+        this.star = 'New'
+      }
     }
+  }
 }
-export {ProductComponentValue}
+
+export { ProductComponentValue }

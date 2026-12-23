@@ -90,6 +90,16 @@ public class IdentityService : IIdentityService
             await _userManager.UpdateSecurityStampAsync(user);
     }
 
+    public async Task UpdateProfileAsync(ApplicationUser user, UpdateProfileDTO model)
+    {
+        user.Name = model.Name.Trim();
+        user.Surname = model.Surname.Trim();
+        user.PhoneNumber = model.PhoneNumber.Trim();
+
+        var result = await _userManager.UpdateAsync(user);
+        _errorContainer.BindError(result.ToErrorModel());
+    }
+
     public async Task<ApplicationUser?> GetCurrentUserAsync()
     {
         var principal = _httpContextAccessor.HttpContext?.User;

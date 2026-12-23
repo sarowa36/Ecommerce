@@ -34,6 +34,41 @@ export const addressService = {
   },
   update(payload: { id: number; name: string; cityId: number; districtId: number; zip: string | number; detail: string }) {
     return axios.postForm('User/Address/Update', payload)
+  },
+  remove(id: number) {
+    return axios.postForm('User/Address/Delete', { id })
+  }
+}
+
+export const orderRefundService = {
+  getUserRefunds() {
+    return axios.get('User/OrderRefund/GetList')
+  },
+  createRefund(items: Record<number, number>, message: string) {
+    const formData = new FormData()
+    Object.entries(items).forEach(([itemId, qty]) => {
+      formData.append(`items[${itemId}]`, String(qty))
+    })
+    formData.append('message', message)
+    return axios.postForm('User/OrderRefund/CreateRefund', formData)
+  },
+  cancelRefund(id: number) {
+    return axios.postForm('User/OrderRefund/CancelRefund', { id })
+  },
+  getAdminRefunds() {
+    return axios.get('Admin/OrderRefund/GetList')
+  },
+  approveRefund(id: number, cargoCode: string) {
+    return axios.postForm('Admin/OrderRefund/Approve', { id, cargoCode })
+  },
+  acceptRefund(id: number) {
+    return axios.postForm('Admin/OrderRefund/Accept', { id })
+  },
+  ignoreRefund(id: number) {
+    return axios.postForm('Admin/OrderRefund/Ignore', { id })
+  },
+  updateSellerMessage(id: number, message: string) {
+    return axios.postForm('Admin/OrderRefund/UpdateSellerMessage', { id, message })
   }
 }
 

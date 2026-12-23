@@ -39,6 +39,9 @@ export const authService = {
   }) {
     return axios.postForm('Identity/PasswordChange', payload)
   },
+  updateProfile(payload: { name: string; surname: string; phoneNumber: string }) {
+    return axios.postForm('Identity/UpdateProfile', payload)
+  },
   logout() {
     return axios.get('Identity/Logout')
   }

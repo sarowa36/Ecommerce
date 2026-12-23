@@ -42,6 +42,9 @@ public static class DependencyInjection
         services.AddScoped<IUserAddressRepository, UserAddressRepository>();
         services.AddScoped<ICustomerSaveRepository, CustomerSaveRepository>();
         services.AddScoped<ICustomerSaveItemRepository, CustomerSaveItemRepository>();
+        services.AddScoped<IProductReviewRepository, ProductReviewRepository>();
+        services.AddScoped<IProductQuestionRepository, ProductQuestionRepository>();
+        services.AddScoped<IContactMessageRepository, ContactMessageRepository>();
 
         // Identity & Auth
         services.Configure<IdentityOptions>(options =>

@@ -30,6 +30,9 @@ import PasswordChangeView from '@/views/Identity/PasswordChangeView.vue'
 import LogoutView from '@/views/Identity/LogoutView.vue'
 import SaveListView from '@/views/User/SaveListView.vue'
 import SaveView from '@/views/User/SaveView.vue'
+import MyQuestionsView from '@/views/User/MyQuestionsView.vue'
+import AdminQuestionListView from '@/views/Admin/Question/AdminQuestionListView.vue'
+import AdminContactMessagesView from '@/views/Admin/Contact/AdminContactMessagesView.vue'
 
 class RouterNames {
   home = 'home'
@@ -55,6 +58,8 @@ class RouterNames {
   admin_product_list = 'admin_product_list'
   admin_order_list = 'admin_order_list'
   admin_order_refunds_list = 'admin_order_refunds_list'
+  admin_question_list = 'admin_question_list'
+  admin_contact_list = 'admin_contact_list'
   admin_category_list = 'admin_category_list'
   admin_category_create = 'admin_category_create'
   admin_category_update = 'admin_category_update'
@@ -66,6 +71,7 @@ class RouterNames {
   user_order_refunds = 'user_order_refunds'
   user_savelist = 'user_savelist'
   user_save = 'user_save'
+  user_questions = 'user_questions'
 }
 
 const router_names = new RouterNames()
@@ -228,6 +234,16 @@ const router = createRouter({
               component: AdminOrderRefundsView
             }
           ]
+        },
+        {
+          path: 'Questions',
+          name: router_names.admin_question_list,
+          component: AdminQuestionListView
+        },
+        {
+          path: 'Messages',
+          name: router_names.admin_contact_list,
+          component: AdminContactMessagesView
         }
       ]
     },
@@ -275,6 +291,12 @@ const router = createRouter({
           name: router_names.user_save,
           meta: { requiresAuth: true },
           component: SaveView
+        },
+        {
+          path: 'Questions',
+          name: router_names.user_questions,
+          meta: { requiresAuth: true },
+          component: MyQuestionsView
         }
       ]
     },

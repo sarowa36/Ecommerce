@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { DashboardLayout } from '@/components/dashboard'
 import { OrderStatus, OrderStatusDescriber } from '@/components/orderComponent'
-import { categoryService, orderService, productService } from '@/services'
+import { categoryService, contactService, orderService, productService, questionService } from '@/services'
 import { router_names } from '@/router'
 import type { OrderDto } from '@/types'
 
@@ -12,17 +12,21 @@ const stats = ref({
   totalProducts: 0,
   totalCategories: 0,
   totalOrders: 0,
-  waitingOrders: 0
+  waitingOrders: 0,
+  unansweredQuestions: 0,
+  unreadMessages: 0
 })
 
 const recentOrders = ref<OrderDto[]>([])
 
 onMounted(async () => {
-  const [productsRes, categoriesRes, ordersRes, waitingRes] = await Promise.all([
+  const [productsRes, categoriesRes, ordersRes, waitingRes, questionsRes, messagesRes] = await Promise.all([
     productService.getAdminList({ page: 1, itemsPerPage: 1 }),
     categoryService.getAdminList(),
     orderService.getAdminOrders(null, 0),
-    orderService.getAdminOrders(OrderStatus.WaitingApprove, 0)
+    orderService.getAdminOrders(OrderStatus.WaitingApprove, 0),
+    questionService.getAdminList(true),
+    contactService.getAdminList()
   ])
 
   if (productsRes.isSuccess) stats.value.totalProducts = productsRes.data.totalCount ?? 0
@@ -32,6 +36,8 @@ onMounted(async () => {
     recentOrders.value = (ordersRes.data.values ?? []).slice(0, 5)
   }
   if (waitingRes.isSuccess) stats.value.waitingOrders = waitingRes.data.values?.length ?? 0
+  if (questionsRes.isSuccess) stats.value.unansweredQuestions = questionsRes.data?.length ?? 0
+  if (messagesRes.isSuccess) stats.value.unreadMessages = (messagesRes.data ?? []).filter((m) => !m.isRead).length
 })
 </script>
 
@@ -88,6 +94,24 @@ onMounted(async () => {
               <FontAwesomeIcon icon="clock" class="text-warning" />
             </div>
             <div class="h3 text_theme mt-2 mb-0">{{ stats.waitingOrders }}</div>
+          </RouterLink>
+        </div>
+        <div class="col-sm-6 col-xl-6">
+          <RouterLink :to="{ name: router_names.admin_question_list }" class="admin_stat theme_border d-block p-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="text-muted small">Unanswered Questions</span>
+              <FontAwesomeIcon icon="circle-question" class="text_theme" />
+            </div>
+            <div class="h3 text_theme mt-2 mb-0">{{ stats.unansweredQuestions }}</div>
+          </RouterLink>
+        </div>
+        <div class="col-sm-6 col-xl-6">
+          <RouterLink :to="{ name: router_names.admin_contact_list }" class="admin_stat theme_border d-block p-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="text-muted small">Unread Contact Messages</span>
+              <FontAwesomeIcon icon="envelope" class="text_theme" />
+            </div>
+            <div class="h3 text_theme mt-2 mb-0">{{ stats.unreadMessages }}</div>
           </RouterLink>
         </div>
       </div>

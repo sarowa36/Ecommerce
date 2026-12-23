@@ -55,3 +55,16 @@ public class ForgotPasswordConfirmDTOValidator : AbstractValidator<ForgotPasswor
             .WithMessage("'{PropertyName}' and '{ComparisonProperty}' are not equal.");
     }
 }
+
+public class UpdateProfileDTOValidator : AbstractValidator<UpdateProfileDTO>
+{
+    public UpdateProfileDTOValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().MinimumLength(3).MaximumLength(20);
+        RuleFor(x => x.Surname).NotEmpty().MinimumLength(3).MaximumLength(20);
+        RuleFor(x => x.PhoneNumber).NotEmpty().MinimumLength(11).MaximumLength(11);
+        RuleFor(x => x.PhoneNumber)
+            .Must(x => !string.IsNullOrWhiteSpace(x) && Regex.IsMatch(x, "^[0-9]+$"))
+            .WithMessage("'{PropertyName}' must be numeric.");
+    }
+}

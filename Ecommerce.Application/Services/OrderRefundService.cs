@@ -41,9 +41,9 @@ public class OrderRefundService : IOrderRefundService
         }
 
         var firstOrder = refundItems[0].Order;
-        if (DateTime.Now - firstOrder.CreateDate > TimeSpan.FromDays(22))
+        if (DateTime.Now - firstOrder.CreateDate > TimeSpan.FromDays(14))
         {
-            _errorContainer.AddModelOnlyError("Acceptable Refund time is passed");
+            _errorContainer.AddModelOnlyError("Acceptable refund period (14 days) has passed.");
             return null;
         }
 
@@ -180,10 +180,17 @@ public class OrderRefundService : IOrderRefundService
         await _unitOfWork.BeginTransactionAsync();
         try
         {
-            var orderRefund = await _orderRefundRepository.GetByIdWithOrderAsync(id);
+            var orderRefund = await _orderRefundRepository.GetByIdWithOrderAndItemsAsync(id);
             if (orderRefund == null)
             {
                 _errorContainer.AddModelOnlyError("Order Refund not exist");
+                await _unitOfWork.RollbackTransactionAsync();
+                return;
+            }
+
+            if (orderRefund.OrderRefundStatus != OrderRefundStatus.ApprovedAndWaitingDelivery)
+            {
+                _errorContainer.AddModelOnlyError("Only approved refunds waiting delivery can be accepted.");
                 await _unitOfWork.RollbackTransactionAsync();
                 return;
             }
@@ -197,6 +204,15 @@ public class OrderRefundService : IOrderRefundService
 
             orderRefund.OrderRefundStatus = OrderRefundStatus.Accepted;
             orderRefund.RefundResult = paymentResult.RawJson;
+
+            foreach (var relation in orderRefund.OrderRefundOrderItems)
+            {
+                relation.AcceptedQuantity = relation.ItemQuantity;
+                relation.OrderItem.OrderItemStatus = relation.OrderItem.RefundableQuantity <= 0
+                    ? OrderItemStatus.Refunded
+                    : OrderItemStatus.NotOnRefundProccess;
+            }
+
             _orderRefundRepository.Update(orderRefund);
             await _unitOfWork.SaveChangesAsync();
 

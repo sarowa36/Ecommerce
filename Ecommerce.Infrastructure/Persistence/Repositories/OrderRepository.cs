@@ -54,4 +54,13 @@ public class OrderRepository : GenericRepository<Order>, IOrderRepository
 
         return query.ToListAsync(cancellationToken);
     }
+
+    public Task<bool> HasUserDeliveredProductAsync(string userId, int productId, CancellationToken cancellationToken = default)
+    {
+        return Table.AnyAsync(
+            o => o.UserId == userId
+                 && o.OrderStatus == OrderStatus.Delivered
+                 && o.OrderItems.Any(i => i.ProductId == productId),
+            cancellationToken);
+    }
 }

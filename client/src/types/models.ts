@@ -20,6 +20,8 @@ export interface ProductListItem {
   name: string
   price: number
   image: string | null
+  rating?: number
+  reviewCount?: number
 }
 
 export interface ProductDetail {
@@ -30,6 +32,8 @@ export interface ProductDetail {
   variation: ProductVariation[] | null
   categoryId: number | null
   description: string
+  rating?: number
+  reviewCount?: number
 }
 
 export interface ProductUpdateDetail {
@@ -65,6 +69,7 @@ export interface AddressDto {
 export interface CustomerSaveItemProduct {
   id: number
   name: string
+  price?: number
   images: string[]
 }
 
@@ -103,4 +108,56 @@ export interface OrderDto {
   address: AddressDto | null
   targetName: string
   targetPhone: string
+}
+
+export interface ProductReviewDto {
+  id: number
+  productId: number
+  userName: string
+  rating: number
+  comment: string
+  createDate: string
+  helpfulCount: number
+  notHelpfulCount: number
+  userVote: boolean | null
+  isOwner: boolean
+}
+
+export interface ProductReviewSummaryDto {
+  averageRating: number
+  reviewCount: number
+  canReview: boolean
+  hasReviewed: boolean
+  reviews: ProductReviewDto[]
+}
+
+export interface ProductQuestionDto {
+  id: number
+  productId: number
+  userName: string
+  questionText: string
+  answerText: string | null
+  createDate: string
+  answeredAt: string | null
+}
+
+export interface UserProductQuestionDto extends ProductQuestionDto {
+  productName: string
+  productImage: string | null
+}
+
+export interface AdminProductQuestionDto extends UserProductQuestionDto {
+  userEmail: string
+}
+
+export interface ContactMessageDto {
+  id: number
+  name: string
+  surname: string
+  phone: string
+  email: string
+  subject: string
+  message: string
+  isRead: boolean
+  createDate: string
 }
