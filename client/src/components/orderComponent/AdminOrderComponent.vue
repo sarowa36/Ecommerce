@@ -40,7 +40,7 @@ defineProps({
         </template>
     </OrderLayout>
 
-    <v-dialog :modelValue="showRefundDialog" width="500" @update:modelValue="(val) => showRefundDialog = val">
+    <v-dialog :modelValue="showRefundDialog" max-width="500" width="95%" @update:modelValue="(val) => showRefundDialog = val">
         <v-card title="Refund">
             <v-card-text>
                 Are you sure for Refund?
@@ -54,7 +54,7 @@ defineProps({
             </v-card-actions>
         </v-card>
     </v-dialog>
-    <v-dialog :modelValue="showCancelDialog" width="500" @update:modelValue="(val) => showCancelDialog = val">
+    <v-dialog :modelValue="showCancelDialog" max-width="500" width="95%" @update:modelValue="(val) => showCancelDialog = val">
         <v-card title="Cancel">
             <v-card-text>
                 Are you sure for Cancel?

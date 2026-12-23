@@ -43,14 +43,14 @@ onMounted(loadBestSelling)
 
 <template>
   <div class="theme_bg">
-    <div class="container pt-5 pb-5">
+    <div class="container py-4 py-md-5">
       <div class="row align-items-center">
         <div class="col-lg-7 introduce_letters">
           <h1 class="introduce_title">Discover and Find Your Own Fashion!</h1>
-          <span class="introduce_desc">
+          <span class="introduce_desc mt-2">
             Explore our curated collection of stylish clothing and accessories tailored to your unique taste.
           </span>
-          <RouterLink :to="{ name: router_names.shop }" class="btn btn-primary shadow mt-3">
+          <RouterLink :to="{ name: router_names.shop }" class="btn btn-primary hero_cta shadow mt-3 mt-md-4">
             Explore Now
           </RouterLink>
         </div>
@@ -61,22 +61,22 @@ onMounted(loadBestSelling)
     </div>
   </div>
 
-  <section class="container mt-5">
-    <div class="row pt-5">
+  <section class="container mt-4 mt-md-5">
+    <div class="row pt-3 pt-md-5">
       <h2 class="col-12 section_title">Best Selling</h2>
-      <span class="col-12 section_desc text_theme">
+      <span class="col-12 section_desc text_theme mt-1">
         Get in on the trend with our curated selection of best-selling styles.
       </span>
     </div>
-    <div class="row pt-3 justify-content-center">
+    <div class="row g-3 g-md-4 pt-3 justify-content-center">
       <ProductComponent
         v-for="pr in bestSellingProducts"
         :key="pr.id"
         :value="pr"
-        class="col-sm-6 col-md-4 mt-3"
+        class="col-6 col-md-4"
       />
     </div>
-    <div class="row pt-5 justify-content-center">
+    <div class="row pt-4 pt-md-5 justify-content-center">
       <div class="col-auto">
         <RouterLink :to="{ name: router_names.shop }" class="btn btn-outline-primary px-5">
           See All
@@ -85,7 +85,7 @@ onMounted(loadBestSelling)
     </div>
   </section>
 
-  <section class="container mt-5 theme_bg">
+  <section class="container mt-4 mt-md-5 theme_bg offer_section">
     <div class="row">
       <div class="col-lg-5 position-relative offer_img_outer">
         <div class="ellipse_group">
@@ -114,7 +114,7 @@ onMounted(loadBestSelling)
         </div>
         <RouterLink
           :to="{ name: router_names.shop, query: { sort: 0 } }"
-          class="btn btn-primary shadow"
+          class="btn btn-primary hero_cta shadow"
         >
           Shop Now
         </RouterLink>
@@ -122,10 +122,10 @@ onMounted(loadBestSelling)
     </div>
   </section>
 
-  <section class="container mt-4 mb-5">
-    <div class="row">
-      <h2 class="section_title">Our Products</h2>
-      <div class="link_list mt-3 mb-3">
+  <section class="container mt-4 mt-md-5 mb-5">
+    <div class="row g-3 g-md-4">
+      <h2 class="col-12 section_title">Our Products</h2>
+      <div class="col-12 link_list mt-2 mb-2">
         <a
           v-for="tab in showcaseTabs"
           :key="tab.sort"
@@ -141,7 +141,7 @@ onMounted(loadBestSelling)
         v-for="pr in showcaseProducts"
         :key="pr.id"
         :value="pr"
-        class="col-sm-6 col-lg-3 mt-3"
+        class="col-6 col-md-4 col-lg-3"
       />
     </div>
   </section>
@@ -151,16 +151,17 @@ onMounted(loadBestSelling)
 .introduce_title {
   font-family: var(--second-title-font);
   color: var(--first-color);
-  font-size: 86px;
+  font-size: clamp(2.15rem, 6.8vw, 5.25rem);
   font-weight: 700;
+  line-height: 1.15;
 }
 
 .introduce_desc {
   color: var(--second-color);
-  font-size: 24px;
+  font-size: clamp(1rem, 2.3vw, 1.5rem);
   font-style: normal;
   font-weight: 500;
-  line-height: 200%;
+  line-height: 1.65;
 }
 
 .introduce_letters {
@@ -171,14 +172,14 @@ onMounted(loadBestSelling)
 
 .btn-primary {
   width: fit-content;
-  padding: 15px 35px;
+  padding: 13px 32px;
 }
 
 .section_desc {
-  font-size: 22px;
+  font-size: clamp(0.95rem, 2vw, 1.375rem);
   font-style: normal;
   font-weight: 500;
-  line-height: normal;
+  line-height: 1.45;
   text-align: center;
 }
 
@@ -219,7 +220,7 @@ onMounted(loadBestSelling)
 .offer_title {
   color: var(--first-color);
   font-family: var(--first-title-font);
-  font-size: 46px;
+  font-size: clamp(1.75rem, 4.5vw, 2.875rem);
   font-style: normal;
   font-weight: 700;
   line-height: normal;
@@ -228,32 +229,34 @@ onMounted(loadBestSelling)
 .offer_desc {
   color: var(--first-color);
   font-family: var(--first-font);
-  font-size: 22px;
+  font-size: clamp(0.95rem, 2vw, 1.375rem);
   font-style: normal;
   font-weight: 500;
-  line-height: 167%;
+  line-height: 1.6;
 }
 
 .offer_timer {
   display: flex;
-  gap: 35px;
+  gap: 24px;
   flex-wrap: wrap;
 }
 
 .offer_timer > div {
-  padding: 16px 29px;
+  padding: 16px 26px;
   background-color: var(--white-color);
   border-radius: 3px;
+  text-align: center;
   box-shadow: 0px 7px 30px 0px rgba(0, 0, 0, 0.05);
 }
 
 .offer_timer > div > h5 {
   font-size: 32px;
   font-weight: 600;
+  margin-bottom: 2px;
 }
 
 .offer_timer > div > span {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 500;
 }
 
@@ -262,8 +265,8 @@ onMounted(loadBestSelling)
 }
 
 .offer_details {
-  row-gap: 15px;
-  padding: 25px 35px;
+  row-gap: 16px;
+  padding: 28px 32px;
 }
 
 @media (max-width: 992px) {
@@ -273,13 +276,32 @@ onMounted(loadBestSelling)
   }
 }
 
-@media (max-width: 768px) {
-  .introduce_title {
-    font-size: 52px;
+@media (max-width: 575.98px) {
+  .offer_details {
+    padding: 24px 16px;
   }
 
-  .introduce_desc {
-    font-size: 19px;
+  .offer_timer {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .offer_timer > div {
+    padding: 12px 8px;
+  }
+
+  .offer_timer > div > h5 {
+    font-size: 24px;
+  }
+
+  .offer_timer > div > span {
+    font-size: 13px;
+  }
+
+  .hero_cta {
+    width: 100%;
+    text-align: center;
   }
 }
 </style>

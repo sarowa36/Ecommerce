@@ -93,14 +93,14 @@ onMounted(async () => {
 
 <template>
   <div class="theme_bg_3 mb-5">
-    <div class="container-lg pt-5 pb-5">
+    <div class="container-lg py-3 py-md-5 cart_stepper_wrapper">
       <v-stepper v-model="currentStep" :items="['Items', 'Address & Payment']">
         <template v-slot:item.1>
-          <div class="row pt-4 pb-4">
+          <div class="row py-2 py-md-4">
             <div class="col-xl-8">
-              <h3 class="mb-4 text_theme">Your Cart</h3>
+              <h3 class="mb-3 mb-md-4 text_theme">Your Cart</h3>
 
-              <div v-if="cartStore.items.length === 0" class="bg-white theme_border p-5 text-center">
+              <div v-if="cartStore.items.length === 0" class="bg-white theme_border p-4 p-md-5 text-center">
                 <FontAwesomeIcon icon="bag-shopping" class="fs-1 text_theme mb-3" />
                 <h5 class="text_theme">Your cart is empty</h5>
                 <p class="text-muted mb-3">Discover our collection and add items to your cart.</p>
@@ -111,7 +111,10 @@ onMounted(async () => {
 
               <div v-else class="cart_products">
                 <div v-for="item in cartStore.items" :key="item.id" class="cart_product bg-white p-3 theme_border">
-                  <RouterLink :to="{ name: router_names.product, params: { id: item.productId } }">
+                  <RouterLink
+                    :to="{ name: router_names.product, params: { id: item.productId } }"
+                    class="cart_product_img_link"
+                  >
                     <img class="cart_product_image" :src="item.productImage" :alt="item.productName" />
                   </RouterLink>
                   <div class="cart_product_meta">
@@ -130,22 +133,24 @@ onMounted(async () => {
                     </div>
                   </div>
                   <div class="cart_product_price">
-                    <div class="small text-muted">Price</div>
-                    <div class="fw-medium">${{ item.productPrice }}</div>
+                    <span class="small text-muted d-md-block">Price</span>
+                    <span class="fw-medium ms-1 ms-md-0">${{ item.productPrice }}</span>
                   </div>
-                  <QuantityCounterComponent
-                    :model-value="item.quantity"
-                    @update:model-value="(val) => updateItemQuantity(item, val)"
-                  />
+                  <div class="cart_product_qty">
+                    <QuantityCounterComponent
+                      :model-value="item.quantity"
+                      @update:model-value="(val) => updateItemQuantity(item, val)"
+                    />
+                  </div>
                   <div class="cart_product_total">
-                    <div class="small text-muted">Total</div>
-                    <div class="fw-semibold text_theme">
+                    <span class="small text-muted d-md-block">Total</span>
+                    <span class="fw-semibold text_theme ms-1 ms-md-0">
                       ${{ (item.productPrice * item.quantity).toFixed(2) }}
-                    </div>
+                    </span>
                   </div>
                   <button
                     type="button"
-                    class="btn btn-outline-danger btn-sm"
+                    class="btn btn-outline-danger btn-sm cart_product_remove"
                     title="Remove item"
                     @click="deleteCartItem(item)"
                   >
@@ -238,10 +243,10 @@ onMounted(async () => {
                   :error-messages="errors.selectedAddressId"
                 />
               </div>
-              <div class="col-12 text-end">
+              <div class="col-12 text-sm-end">
                 <button
                   type="button"
-                  class="btn btn-primary px-5"
+                  class="btn btn-primary px-5 w-100 w-sm-auto pay_submit_btn"
                   :disabled="uiStore.isLoading || addresses.length === 0"
                   @click="checkout"
                 >
@@ -276,7 +281,7 @@ onMounted(async () => {
 <style scoped>
 .cart_product {
   display: grid;
-  grid-template-columns: 110px 1fr 90px 135px 90px 44px;
+  grid-template-columns: 100px 1fr 85px 135px 95px 44px;
   gap: 12px;
   width: 100%;
   align-items: center;
@@ -317,14 +322,72 @@ onMounted(async () => {
   border-radius: 4px;
 }
 
-@media (max-width: 768px) {
+@media (min-width: 576px) {
+  .pay_submit_btn {
+    width: auto !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .cart_stepper_wrapper :deep(.v-stepper-window) {
+    margin: 12px;
+  }
+
+  .cart_stepper_wrapper :deep(.v-stepper-item) {
+    padding: 12px 10px;
+  }
+
   .cart_product {
-    grid-template-columns: 90px 1fr;
-    align-items: start;
+    grid-template-columns: 76px 1fr auto;
+    grid-template-areas:
+      'img meta remove'
+      'img price price'
+      'qty qty total';
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  .cart_product_img_link {
+    grid-area: img;
+    align-self: start;
+  }
+
+  .cart_product_meta {
+    grid-area: meta;
+    min-width: 0;
+  }
+
+  .cart_product_title {
+    font-size: 1rem;
+  }
+
+  .cart_product_remove {
+    grid-area: remove;
+    align-self: start;
+  }
+
+  .cart_product_price {
+    grid-area: price;
+    font-size: 0.9rem;
+  }
+
+  .cart_product_qty {
+    grid-area: qty;
+    padding-top: 6px;
+    border-top: 1px solid #f0f0f0;
+  }
+
+  .cart_product_total {
+    grid-area: total;
+    text-align: right;
+    padding-top: 6px;
+    border-top: 1px solid #f0f0f0;
+    white-space: nowrap;
   }
 
   .cart_product_image {
-    max-width: 90px;
+    width: 76px;
+    height: 76px;
   }
 }
 </style>

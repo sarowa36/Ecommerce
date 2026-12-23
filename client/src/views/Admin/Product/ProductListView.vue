@@ -2,36 +2,43 @@
 import axios from 'axios';
 import { DashboardLayout } from '@/components/dashboard/';
 import { router_names } from '@/router';
+import { useUiStore } from '@/stores/uiStore';
 import { VDialog,VCard,VCardText,VCardActions,VSpacer,VBtn, } from 'vuetify/components';
+
+const uiStore = useUiStore();
 </script>
 <template>
   <DashboardLayout>
-    <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :items-length="totalItems"
-      :items="serverItems" :loading="isLoading" item-value="name" @update:options="loadItems" :page="page">
-      <template v-slot:item.image="{ item }">
-        <v-card class="my-2" elevation="0" rounded>
-          <v-img :src="item.image" height="64"></v-img>
-        </v-card>
-      </template>
-      <template v-slot:item.rating="{ item }">
-        <v-rating :model-value="item.rating" color="orange-darken-2" density="compact" size="small" readonly></v-rating>
-      </template>
-      <template v-slot:item.actions="{ item,index }">
-        <v-btn class="ma-2" :to="{ name: router_names.product, params: { id: item.id } }" target="_blank">Show</v-btn>
-        <v-btn class="ma-2" :to="{ name: router_names.admin_product_update, params: { id: item.id } }">Edit</v-btn>
-        <v-btn class="ma-2" color="red" @click="showDeleteDialog(index)">Delete</v-btn>
-      </template>
-    </v-data-table-server>
+    <div class="admin_table_scroll">
+      <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :items-length="totalItems"
+        :items="serverItems" :loading="uiStore.isLoading" item-value="name" @update:options="loadItems" :page="page">
+        <template v-slot:item.image="{ item }">
+          <v-card class="my-2 mx-auto" elevation="0" rounded max-width="64">
+            <v-img :src="item.image" height="64"></v-img>
+          </v-card>
+        </template>
+        <template v-slot:item.rating="{ item }">
+          <v-rating :model-value="item.rating" color="orange-darken-2" density="compact" size="small" readonly></v-rating>
+        </template>
+        <template v-slot:item.actions="{ item,index }">
+          <div class="d-flex flex-wrap justify-content-center gap-1 py-1">
+            <v-btn size="small" :to="{ name: router_names.product, params: { id: item.id } }" target="_blank">Show</v-btn>
+            <v-btn size="small" :to="{ name: router_names.admin_product_update, params: { id: item.id } }">Edit</v-btn>
+            <v-btn size="small" color="red" @click="showDeleteDialog(index)">Delete</v-btn>
+          </div>
+        </template>
+      </v-data-table-server>
+    </div>
   </DashboardLayout>
-  <v-dialog :modelValue="toggleDeleteDialog" width="500" @update:modelValue="(val) => toggleDeleteDialog = val">
-        <v-card title="Cancel">
+  <v-dialog :modelValue="toggleDeleteDialog" max-width="460" width="95%" @update:modelValue="(val) => toggleDeleteDialog = val">
+        <v-card title="Delete Product">
             <v-card-text>
-                Are you sure for Delete?
+                Are you sure you want to delete this product?
             </v-card-text>
             <v-card-actions>
                 <v-spacer></v-spacer>
                 <v-btn text="Cancel" @click="() => toggleDeleteDialog = false"></v-btn>
-                <v-btn text="Yes" color="red" @click="deleteProduct"></v-btn>
+                <v-btn text="Delete" color="red" @click="deleteProduct"></v-btn>
             </v-card-actions>
         </v-card>
     </v-dialog>
@@ -103,3 +110,10 @@ export default {
   },
 }
 </script>
+<style scoped>
+.admin_table_scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+</style>

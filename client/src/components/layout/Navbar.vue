@@ -26,24 +26,29 @@ watch(
 
 <template>
   <div class="theme_bg navigation_outer">
-    <div class="container">
-      <div class="row navbar pt-4 pb-4 align-items-center">
+    <div
+      v-if="isMobileMenuOpen"
+      class="mobile_nav_backdrop d-lg-none"
+      @click="isMobileMenuOpen = false"
+    ></div>
+    <div class="container position-relative">
+      <div class="row navbar py-2 py-lg-4 align-items-center">
         <RouterLink :to="{ name: router_names.home }" class="col-6 col-lg-4 logo">
           Salsha
         </RouterLink>
         <div class="col-6 d-flex d-lg-none justify-content-end align-items-center gap-3">
-          <RouterLink class="nav_link position-relative" :to="{ name: router_names.user_cart }" aria-label="Cart">
+          <RouterLink class="nav_link mobile_cart_btn position-relative" :to="{ name: router_names.user_cart }" aria-label="Cart">
             <FontAwesomeIcon icon="bag-shopping" />
             <span v-if="cartStore.totalItemCount > 0" class="cart_badge">{{ cartStore.totalItemCount }}</span>
           </RouterLink>
           <button
-            class="navbar-toggler"
+            class="btn btn-outline-primary mobile_menu_btn"
             type="button"
             aria-label="Toggle navigation"
             :aria-expanded="isMobileMenuOpen"
             @click="isMobileMenuOpen = !isMobileMenuOpen"
           >
-            <span class="navbar-toggler-icon"></span>
+            <FontAwesomeIcon :icon="isMobileMenuOpen ? 'xmark' : 'bars'" />
           </button>
         </div>
 
@@ -341,7 +346,35 @@ a.nav_link {
   padding-right: 25px;
 }
 
+.mobile_nav_backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 998;
+}
+
+.mobile_menu_btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+
+.mobile_cart_btn {
+  padding: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 @media (max-width: 991.98px) {
+  .navigation_outer .container {
+    z-index: 1000;
+  }
+
   .nav_links {
     display: flex;
     flex-wrap: wrap;
@@ -349,17 +382,18 @@ a.nav_link {
   }
 
   .nav_links > a:first-child {
-    width: 85%;
+    width: 82%;
   }
 
   .nav_links > .btn {
     display: inline-flex;
     justify-content: center;
     align-items: center;
-    width: 15%;
+    width: 18%;
+    min-height: 38px;
     border: 1px solid #e6e6e6;
-    padding: 5px;
-    font-size: 16px;
+    padding: 6px;
+    font-size: 15px;
   }
 
   .nav_links > .nav_submenu_outer {
@@ -374,18 +408,43 @@ a.nav_link {
 
   .navigation {
     position: absolute;
+    left: 0;
+    right: 0;
     flex-direction: column;
-    margin-top: 15px;
+    gap: 4px;
+    margin-top: 10px;
     width: 100%;
+    max-height: calc(100vh - 76px);
+    overflow-y: auto;
     background-color: white;
-    padding: 15px;
+    padding: 14px 16px;
+    border-radius: 8px;
     border: 1px solid color-mix(in srgb, var(--first-color) 25%, transparent);
-    box-shadow: 0px 0px 80px rgba(0, 0, 0, 0.15);
+    box-shadow: 0px 12px 40px rgba(0, 0, 0, 0.16);
   }
 
   .navigation > * {
     width: 100%;
     text-align: left;
+  }
+
+  .navigation > a.nav_link:not(.btn) {
+    padding: 10px 4px;
+    font-size: 16px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+
+  .navigation > .btn_login {
+    margin-top: 8px;
+    text-align: center;
+  }
+
+  .nav_links {
+    padding-top: 6px;
+  }
+
+  .nav_submenu_links > a {
+    padding: 10px 4px;
   }
 
   #navigation {

@@ -19,7 +19,7 @@
             There is no category
         </div>
     </DashboardLayout>
-    <v-dialog :modelValue="toggleDeleteDialog" width="500" @update:modelValue="(val) => toggleDeleteDialog = val">
+    <v-dialog :modelValue="toggleDeleteDialog" max-width="500" width="95%" @update:modelValue="(val) => toggleDeleteDialog = val">
         <v-card title="Cancel">
             <v-card-text>
                 Are you sure for Delete?

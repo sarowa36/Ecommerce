@@ -115,8 +115,8 @@ const submitForm = async () => {
             <textarea v-model="form.message" class="form-control" rows="6"></textarea>
             <div v-if="errors.message" class="text-danger small mt-1">{{ errors.message }}</div>
           </div>
-          <div class="col-12 mt-3 text-end">
-            <button type="submit" class="btn btn-primary px-5" :disabled="uiStore.isLoading">Send</button>
+          <div class="col-12 mt-3 text-sm-end">
+            <button type="submit" class="btn btn-primary px-5 contact_submit_btn" :disabled="uiStore.isLoading">Send</button>
           </div>
         </form>
       </div>
@@ -152,6 +152,22 @@ const submitForm = async () => {
   height: 100%;
   min-height: 400px;
   border: 0;
+}
+
+@media (max-width: 767.98px) {
+  .contact_map {
+    min-height: 260px;
+  }
+
+  .contact_box {
+    padding: 20px 14px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .contact_submit_btn {
+    width: 100%;
+  }
 }
 
 .contact_form .form-label {

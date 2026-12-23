@@ -1,42 +1,57 @@
 /* tabs.css */
 .tabs-component {
-    margin: 4em 0;
+  margin: 2.5rem 0;
+}
+
+.tabs-component-tabs {
+  display: flex;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--sixth-color);
+  margin-bottom: 0;
+  padding: 0;
+  gap: 4px;
+}
+
+.tabs-component-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 700px) {
+  .tabs-component {
+    margin: 3.5rem 0;
   }
-  
+
   .tabs-component-tabs {
-    border: solid 1px var(--sixth-color);
-    border-radius: 6px;
-    margin-bottom: 5px;
+    border: 0;
+    align-items: stretch;
+    justify-content: flex-start;
+    margin-bottom: -1px;
+    overflow-x: visible;
+    gap: 0;
   }
-  
-  @media (min-width: 700px) {
-    .tabs-component-tabs {
-        border: 0;
-        align-items: stretch;
-        display: flex;
-        justify-content: flex-start;
-        margin-bottom: -1px;
-    }
-  }
-  
-  .tabs-component-tab, .tabs-component-tab--custom {
-    color: #999;
-    font-size: 14px;
-    margin-right: 0;
-    list-style: none;
-  }
-  
-  .tabs-component-tab:not(:last-child) {
-    border-bottom: dotted 1px var(--sixth-color);
-  }
-  
-  .tabs-component-tab:hover {
-    color: #666;
-  }
-  
-  .tabs-component-tab.is-active {
-    color: #000;
-  }
+}
+
+.tabs-component-tab, .tabs-component-tab--custom {
+  color: #6c757d;
+  font-size: 14px;
+  margin-right: 0;
+  list-style: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-bottom: 2px solid transparent;
+}
+
+.tabs-component-tab:hover {
+  color: var(--first-color);
+}
+
+.tabs-component-tab.is-active {
+  color: var(--first-color);
+  font-weight: 600;
+  border-bottom-color: var(--first-color);
+}
   
   .tabs-component-tab.is-disabled *, .tabs-component-tab--custom.is-disabled * {
     color: #cdcdcd;
@@ -70,7 +85,7 @@
   }
   
   .tabs-component-panels {
-    padding: 4em 0;
+    padding: 1.5rem 0;
   }
   
   @media (min-width: 700px) {
@@ -79,7 +94,7 @@
         border: solid 1px var(--sixth-color);
         border-radius: 0 6px 6px 6px;
         box-shadow: 0 0 10px rgba(0, 0, 0, .05);
-        padding: 4em 2em;
+        padding: 2.5rem 2rem;
     }
   }
   

@@ -135,7 +135,7 @@ const cancelOrder = async () => {
     </template>
   </OrderLayout>
 
-  <v-dialog v-model="showRefundDialog" max-width="760">
+  <v-dialog v-model="showRefundDialog" max-width="760" width="95%">
     <v-card title="Request Refund">
       <v-card-text>
         <p class="text-muted small mb-3">
@@ -207,7 +207,7 @@ const cancelOrder = async () => {
     </v-card>
   </v-dialog>
 
-  <v-dialog v-model="showCancelDialog" width="460">
+  <v-dialog v-model="showCancelDialog" max-width="460" width="95%">
     <v-card title="Cancel Order">
       <v-card-text>
         Are you sure you want to cancel this order? Your payment will be cancelled or refunded automatically.

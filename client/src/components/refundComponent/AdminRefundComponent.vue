@@ -28,7 +28,7 @@ import axios from "axios";
         </template>
     </RefundLayout>
 
-    <v-dialog :modelValue="showIgnoreDialog" width="500" @update:modelValue="(val) => showIgnoreDialog = val">
+    <v-dialog :modelValue="showIgnoreDialog" max-width="500" width="95%" @update:modelValue="(val) => showIgnoreDialog = val">
         <v-card title="Ignore">
             <v-card-text>
                 Are you sure for Ignore?
@@ -40,7 +40,7 @@ import axios from "axios";
             </v-card-actions>
         </v-card>
     </v-dialog>
-    <v-dialog :modelValue="showApprovedDialog" width="500" @update:modelValue="(val) => showApprovedDialog = val">
+    <v-dialog :modelValue="showApprovedDialog" max-width="500" width="95%" @update:modelValue="(val) => showApprovedDialog = val">
         <v-card title="Approve">
             <v-card-text>
                 Are you sure for Approve?
@@ -54,7 +54,7 @@ import axios from "axios";
             </v-card-actions>
         </v-card>
     </v-dialog>
-    <v-dialog :modelValue="showAcceptDialog" width="500" @update:modelValue="(val) => showAcceptDialog = val">
+    <v-dialog :modelValue="showAcceptDialog" max-width="500" width="95%" @update:modelValue="(val) => showAcceptDialog = val">
         <v-card title="Accept">
             <v-card-text>
                 Are you sure for Accept?

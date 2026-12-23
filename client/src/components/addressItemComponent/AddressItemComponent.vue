@@ -166,7 +166,7 @@ onMounted(() => {
     </Transition>
   </div>
 
-  <v-dialog v-model="showDeleteDialog" width="440">
+  <v-dialog v-model="showDeleteDialog" max-width="440" width="95%">
     <v-card title="Delete Address">
       <v-card-text>
         Are you sure you want to delete <strong>{{ value.name }}</strong>?

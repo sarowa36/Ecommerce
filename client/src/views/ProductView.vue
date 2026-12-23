@@ -253,13 +253,13 @@ watch(() => route.params.id, loadAll)
 <template>
   <PageBannerComponent :breadcrumbList="breadcrumbList" :title="product.name" />
   <div class="container mb-5">
-    <div class="row justify-content-center theme_bg_3 mt-5 pt-4 pb-4">
+    <div class="row justify-content-center theme_bg_3 mt-3 mt-md-5 py-3 py-md-4 px-1 px-md-2 rounded">
       <div class="col-md-8 col-lg-5">
         <Carousel v-if="product.images.length > 0" :items="1" :nav="product.images.length > 1">
           <img v-for="img in product.images" :key="img" :src="img" :alt="product.name" class="product_gallery_img" />
         </Carousel>
       </div>
-      <div class="col-lg-6 product_description">
+      <div class="col-lg-6 product_description mt-4 mt-lg-0">
         <h3 class="text_theme">{{ product.name }}</h3>
         <h4>${{ product.price }}</h4>
 
@@ -293,8 +293,8 @@ watch(() => route.params.id, loadAll)
         </div>
 
         <div class="product_cart_section mt-3">
-          <QuantityCounterComponent v-model="productCartCount" class="me-3" />
-          <button type="button" class="btn btn-primary" :disabled="uiStore.isLoading" @click="addToCart">
+          <QuantityCounterComponent v-model="productCartCount" />
+          <button type="button" class="btn btn-primary product_add_cart_btn" :disabled="uiStore.isLoading" @click="addToCart">
             <FontAwesomeIcon icon="cart-shopping" class="me-2" />Add to Cart
           </button>
         </div>
@@ -393,7 +393,7 @@ watch(() => route.params.id, loadAll)
 
           <Tab :name="`Comments (${reviewSummary.reviewCount})`">
             <div class="mb-4">
-              <div v-if="reviewSummary.canReview" class="theme_border bg-white p-4 rounded mb-4">
+              <div v-if="reviewSummary.canReview" class="theme_border bg-white p-3 p-md-4 rounded mb-4">
                 <h5 class="text_theme mb-2">Write a Review</h5>
                 <div class="mb-2 d-flex align-items-center gap-2">
                   <span class="small text-muted">Your Rating:</span>
@@ -484,7 +484,7 @@ watch(() => route.params.id, loadAll)
 
           <Tab :name="`Questions (${questions.length})`">
             <div class="mb-4">
-              <div v-if="loginStore.isLogged" class="theme_border bg-white p-4 rounded mb-4">
+              <div v-if="loginStore.isLogged" class="theme_border bg-white p-3 p-md-4 rounded mb-4">
                 <h5 class="text_theme mb-2">Ask a Question</h5>
                 <textarea
                   v-model="questionText"
@@ -595,6 +595,7 @@ watch(() => route.params.id, loadAll)
   position: absolute;
   background-color: white;
   width: 260px;
+  max-width: calc(100vw - 32px);
   padding: 15px;
   left: 0;
   margin-top: 8px;
@@ -655,6 +656,10 @@ watch(() => route.params.id, loadAll)
 @media (max-width: 768px) {
   .product_boxs_section {
     flex-direction: column;
+  }
+
+  .product_add_cart_btn {
+    flex: 1 1 160px;
   }
 }
 </style>

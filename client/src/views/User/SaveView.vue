@@ -168,7 +168,7 @@ watch(() => route.params.id, loadSave)
     </div>
   </DashboardLayout>
 
-  <v-dialog v-model="showEditDialog" width="480">
+  <v-dialog v-model="showEditDialog" max-width="480" width="95%">
     <v-card title="Edit List">
       <v-card-text>
         <TextBox
@@ -186,7 +186,7 @@ watch(() => route.params.id, loadSave)
     </v-card>
   </v-dialog>
 
-  <v-dialog v-model="showDeleteListDialog" width="460">
+  <v-dialog v-model="showDeleteListDialog" max-width="460" width="95%">
     <v-card title="Delete List">
       <v-card-text>
         This <u>list</u> will be deleted forever. Are you sure?
@@ -199,7 +199,7 @@ watch(() => route.params.id, loadSave)
     </v-card>
   </v-dialog>
 
-  <v-dialog v-model="showDeleteItemDialog" width="460">
+  <v-dialog v-model="showDeleteItemDialog" max-width="460" width="95%">
     <v-card title="Remove Product">
       <v-card-text>
         Remove <strong>{{ itemToDelete?.product.name }}</strong> from this list?

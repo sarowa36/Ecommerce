@@ -125,7 +125,7 @@ onMounted(async () => {
           <FontAwesomeIcon icon="plus" />
         </button>
       </div>
-      <div v-for="(variation, key) in formValues.variation" :key="key" class="row align-items-center mb-2">
+      <div v-for="(variation, key) in formValues.variation" :key="key" class="row g-2 align-items-center mb-3">
         <TextBox v-model="variation.name" class="col-md-4" placeholder="Name" />
         <v-combobox
           v-model="variation.value"
@@ -134,7 +134,7 @@ onMounted(async () => {
           multiple
           chips
         />
-        <div class="col-md-2">
+        <div class="col-md-2 text-end text-md-start">
           <button type="button" class="btn btn-outline-danger btn-sm" @click="removeVariation(key)">
             <FontAwesomeIcon icon="trash" />
           </button>
@@ -156,7 +156,7 @@ onMounted(async () => {
       <span v-if="errors.images" class="text-danger white-space-pre-line">{{ errors.images }}</span>
 
       <div class="col-12 mt-4">
-        <button type="button" class="btn btn-primary px-5" :disabled="uiStore.isLoading" @click="submit">
+        <button type="button" class="btn btn-primary px-5 save_product_btn" :disabled="uiStore.isLoading" @click="submit">
           Save Product
         </button>
       </div>
@@ -167,5 +167,15 @@ onMounted(async () => {
 <style scoped>
 .dashboard_layout :deep(.ck-editor__editable) {
   height: 300px;
+}
+
+@media (max-width: 575.98px) {
+  .dashboard_layout :deep(.ck-editor__editable) {
+    height: 220px;
+  }
+
+  .save_product_btn {
+    width: 100%;
+  }
 }
 </style>

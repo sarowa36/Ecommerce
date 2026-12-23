@@ -1,5 +1,8 @@
 <script setup>
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+import { useUiStore } from "@/stores/uiStore";
+
+const uiStore = useUiStore();
 defineEmits(["update:modelValue"])
 defineProps({
     modelValue: {
@@ -11,15 +14,15 @@ defineProps({
 <template>
     <div class="cart_counter">
         <div class="cart_counter_inner">
-        <button :class="{ 'btn btn-outline-dark': true, 'active': modelValue == 1 }" :disabled="modelValue == 1"
+        <button type="button" :class="{ 'btn btn-outline-dark': true, 'active': modelValue == 1 }" :disabled="modelValue == 1"
             @click="$emit('update:modelValue',modelValue-1)">
             <FontAwesomeIcon icon="minus" />
         </button>
         <input type="text" class="form-control border-dark" :value="modelValue" disabled>
-        <button class="btn btn-outline-dark" @click="$emit('update:modelValue',modelValue+1)">
+        <button type="button" class="btn btn-outline-dark" @click="$emit('update:modelValue',modelValue+1)">
             <FontAwesomeIcon icon="plus" />
         </button>
-        <div v-if="isLoading" class="cart_counter_overlay">
+        <div v-if="uiStore.isLoading" class="cart_counter_overlay">
             <FontAwesomeIcon icon="circle-notch" />
         </div>
     </div>

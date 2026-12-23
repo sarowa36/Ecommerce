@@ -32,21 +32,39 @@ const modelValue=defineModel({type:OrderItemArray});
     display: flex;
     flex-direction: column;
     justify-content: center;
+    min-width: 0;
+    word-break: break-word;
 }
 
 .order_product {
     display: flex;
     width: 100%;
     align-items: center;
-    padding: 15px 30px;
+    padding: 15px 24px;
     gap: 15px;
+}
+
+.order_product:not(:last-child) {
+    border-bottom: 1px solid #f0f0f0;
 }
 
 .order_product_card_image {
     width: 80px;
+    flex-shrink: 0;
 }
 
 .order_products {
     border: 1px solid color-mix(in srgb, var(--first-color) 25%, transparent);
+}
+
+@media (max-width: 576px) {
+    .order_product {
+        padding: 12px;
+        gap: 12px;
+    }
+
+    .order_product_card_image {
+        width: 64px;
+    }
 }
 </style>

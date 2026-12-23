@@ -8,23 +8,23 @@ defineProps({
 defineEmits(["deleteCategory"])
 </script>
 <template>
-    <div class="card mb-4">
-        <div class="card-body d-flex justify-content-between align-center">
-            <div class="category_name">{{ modelValue.name }}</div>
-            <div class="category_buttons d-flex gap-2">
-                <RouterLink class="btn btn-dark"
-                    :to="{ name: router_names.admin_category_list, params: { id: modelValue.id } }">Alt Kategori({{
+    <div class="card mb-3">
+        <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="category_name fw-medium">{{ modelValue.name }}</div>
+            <div class="category_buttons d-flex flex-wrap gap-2">
+                <RouterLink class="btn btn-dark btn-sm"
+                    :to="{ name: router_names.admin_category_list, params: { id: modelValue.id } }">Subcategories ({{
                 modelValue.childrens.length }})</RouterLink>
-                <button class="btn btn-sortable btn-dark">
+                <button type="button" class="btn btn-sortable btn-dark btn-sm" title="Reorder">
                     <FontAwesomeIcon icon="minimize" />
                 </button>
 
                 <RouterLink :to="{ name: router_names.admin_category_update, params: { id: modelValue.id } }"
-                    class="btn btn-dark">
+                    class="btn btn-dark btn-sm" title="Edit">
                     <FontAwesomeIcon icon="pen-to-square" />
                 </RouterLink>
 
-                <button class="btn btn-dark" @click="$emit('deleteCategory')">
+                <button type="button" class="btn btn-dark btn-sm" title="Delete" @click="$emit('deleteCategory')">
                     <FontAwesomeIcon icon="trash" />
                 </button>
             </div>

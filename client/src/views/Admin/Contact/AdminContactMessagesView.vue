@@ -106,7 +106,7 @@ onMounted(loadMessages)
     </div>
   </DashboardLayout>
 
-  <v-dialog v-model="showDeleteDialog" width="460">
+  <v-dialog v-model="showDeleteDialog" max-width="460" width="95%">
     <v-card title="Delete Message">
       <v-card-text>Are you sure you want to delete this message?</v-card-text>
       <v-card-actions>

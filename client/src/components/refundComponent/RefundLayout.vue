@@ -100,11 +100,12 @@ export default {
 .order_mini {
     display: flex;
     justify-content: space-between;
-    padding: 15px;
+    padding: 14px 15px;
     align-items: center;
     border-radius: 10px;
     font-size: 15px;
     flex-wrap: wrap;
+    gap: 10px 14px;
     cursor: pointer;
 }
 
@@ -193,7 +194,10 @@ export default {
     .order_mini_status {
         width: 100%;
         order: 99;
-        margin-top: 10px;
+        margin-top: 4px;
+        padding-top: 8px;
+        border-top: 1px solid #f0f0f0;
+        font-size: 14px;
     }
 
     .order_action_buttons>* {
@@ -202,8 +206,31 @@ export default {
 }
 
 @media (max-width:576px) {
+    .order_outer {
+        width: 100%;
+    }
+
+    .order_mini {
+        padding: 12px;
+        gap: 8px 10px;
+    }
+
+    .order_mini_images>img {
+        width: 40px;
+    }
+
     .order_mini_meta {
-        display: none;
+        flex: 1 1 120px;
+        font-size: 13px;
+    }
+
+    .order_mini_amount {
+        font-weight: 600;
+        font-size: 15px;
+    }
+
+    .order_detail_inner>* {
+        margin: 12px;
     }
 }
 </style>

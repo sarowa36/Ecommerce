@@ -13,7 +13,7 @@ import axios from "axios";
             </button>
         </template>
     </RefundLayout>
-    <v-dialog :modelValue="showCancelDialog" width="500" @update:modelValue="(val) => showCancelDialog = val">
+    <v-dialog :modelValue="showCancelDialog" max-width="500" width="95%" @update:modelValue="(val) => showCancelDialog = val">
         <v-card title="Cancel">
             <v-card-text>
                 Are you sure for Cancel?

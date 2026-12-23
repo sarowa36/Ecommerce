@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { VPagination } from 'vuetify/components'
 import { ProductComponentValue, ProductComponent } from '@/components/productComponent'
 import { PageBannerComponent, BreadcrumbValue } from '@/components/pageBannerComponent'
@@ -24,6 +25,21 @@ const categoryStore = useCategoryStore()
 const products = ref<ProductComponentValue[]>([])
 const recursiveItemValues = ref<RecursiveItemValue[]>([])
 const totalPage = ref(1)
+const showMobileFilters = ref(false)
+
+const activeFilterCount = computed(() => {
+  let count = 0
+  if (Number(route.params.category)) count++
+  if (route.query.search) count++
+  if (route.query.min || route.query.max) count++
+  if (route.query.sort && Number(route.query.sort) !== 0) count++
+  return count
+})
+
+const clearFilters = () => {
+  showMobileFilters.value = false
+  router.push({ name: router_names.shop })
+}
 
 const selectListValues = [
   new SelectListValue({ name: 'New to old', value: 0 }),
@@ -81,14 +97,17 @@ const buildCategoryTree = () => {
 }
 
 const paramSearch = (param: string) => {
+  showMobileFilters.value = false
   router.push({ query: { ...route.query, search: param || undefined, page: 1 } })
 }
 
 const priceRangeSearch = (minVal: number, maxVal: number) => {
+  showMobileFilters.value = false
   router.push({ query: { ...route.query, min: minVal, max: maxVal, page: 1 } })
 }
 
 const sort = (param: number) => {
+  showMobileFilters.value = false
   router.push({ query: { ...route.query, sort: param, page: 1 } })
 }
 
@@ -104,6 +123,7 @@ onMounted(async () => {
 watch(
   () => [route.params.category, route.query],
   () => {
+    showMobileFilters.value = false
     getProductList()
   },
   { deep: true }
@@ -112,44 +132,68 @@ watch(
 
 <template>
   <PageBannerComponent :breadcrumbList="breadcrumbValues" title="Shop" />
-  <div class="container mb-5 mt-5">
+  <div class="container mb-5 mt-3 mt-md-5">
+    <div class="d-flex d-md-none justify-content-between align-items-center gap-2 mb-3">
+      <button
+        type="button"
+        class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-2 flex-grow-1 justify-content-center py-2"
+        @click="showMobileFilters = !showMobileFilters"
+      >
+        <FontAwesomeIcon :icon="showMobileFilters ? 'xmark' : 'filter'" />
+        <span>{{ showMobileFilters ? 'Hide Filters' : 'Filters & Sort' }}</span>
+        <span v-if="activeFilterCount > 0" class="badge bg-success rounded-pill">{{ activeFilterCount }}</span>
+      </button>
+      <button
+        v-if="activeFilterCount > 0"
+        type="button"
+        class="btn btn-outline-secondary btn-sm py-2 px-3"
+        @click="clearFilters"
+      >
+        Clear
+      </button>
+    </div>
+
     <div class="row">
-      <div class="col-md-3">
-        <SearchFilter :defaultValue="(route.query.search as string) || ''" @on-search="paramSearch" />
-        <RecursiveTreeFilter v-model="recursiveItemValues" title="Categories" />
-        <NumberRangeFilter
-          :defaultMin="route.query.min ? parseInt(String(route.query.min)) : undefined"
-          :defaultMax="route.query.max ? parseInt(String(route.query.max)) : undefined"
-          @on-search="priceRangeSearch"
-        />
-        <SelectListFilter
-          title="Sort by"
-          :items="selectListValues"
-          :defaultValue="parseInt(String(route.query.sort)) || 0"
-          @on-search="sort"
-        />
+      <div class="col-md-3" :class="showMobileFilters ? 'd-block mb-4' : 'd-none d-md-block'">
+        <div class="shop_filter_panel">
+          <SearchFilter :defaultValue="(route.query.search as string) || ''" @on-search="paramSearch" />
+          <RecursiveTreeFilter v-model="recursiveItemValues" title="Categories" />
+          <NumberRangeFilter
+            :defaultMin="route.query.min ? parseInt(String(route.query.min)) : undefined"
+            :defaultMax="route.query.max ? parseInt(String(route.query.max)) : undefined"
+            @on-search="priceRangeSearch"
+          />
+          <SelectListFilter
+            title="Sort by"
+            :items="selectListValues"
+            :defaultValue="parseInt(String(route.query.sort)) || 0"
+            @on-search="sort"
+          />
+        </div>
       </div>
       <div class="col-md-9">
-        <div class="row">
+        <div class="row g-3 g-md-4">
           <template v-if="products.length > 0">
             <ProductComponent
               v-for="pr in products"
               :key="pr.id"
               :value="pr"
-              class="col-sm-6 col-md-4 col-lg-3 mb-5"
+              class="col-6 col-md-4 col-lg-3 mb-2 mb-md-3"
             />
           </template>
           <div v-else class="col-12 text-center py-4">
-            <TabsIcon style="max-height: 360px" />
+            <TabsIcon style="max-height: 280px" />
             <p class="text-muted mt-3">No products match your current filters.</p>
           </div>
-          <v-pagination
-            v-if="totalPage > 1"
-            :model-value="parseInt(String(route.query.page)) || 1"
-            :length="totalPage"
-            :total-visible="7"
-            @update:modelValue="paginationChange"
-          />
+          <div v-if="totalPage > 1" class="col-12 mt-3">
+            <v-pagination
+              :model-value="parseInt(String(route.query.page)) || 1"
+              :length="totalPage"
+              :total-visible="5"
+              density="comfortable"
+              @update:modelValue="paginationChange"
+            />
+          </div>
         </div>
       </div>
     </div>

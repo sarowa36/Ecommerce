@@ -23,6 +23,11 @@
   --logo-font:Elephant;
   --bs-border-radius:3px;
 }
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
 *:not(svg,path){
   font-family: var(--first-font);
 }
@@ -41,10 +46,22 @@ button,
 .btn {
   transition: 0.3s;
   border-radius: var(--bs-border-radius);
-  font-size: 18px;
+  font-size: 16px;
   font-style: normal;
   font-weight: 500;
   line-height: normal;
+}
+.btn-sm {
+  font-size: 0.875rem;
+}
+@media (max-width: 576px) {
+  button,
+  .btn {
+    font-size: 15px;
+  }
+  .btn-sm {
+    font-size: 0.82rem;
+  }
 }
 .btn.active {
   color:var(--bs-btn-hover-color);

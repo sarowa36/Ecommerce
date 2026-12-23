@@ -135,7 +135,7 @@ onMounted(loadQuestions)
     </div>
   </DashboardLayout>
 
-  <v-dialog v-model="showAnswerDialog" width="560">
+  <v-dialog v-model="showAnswerDialog" max-width="560" width="95%">
     <v-card title="Answer Product Question">
       <v-card-text>
         <div class="small text-muted mb-2">Question:</div>
@@ -152,7 +152,7 @@ onMounted(loadQuestions)
     </v-card>
   </v-dialog>
 
-  <v-dialog v-model="showDeleteDialog" width="460">
+  <v-dialog v-model="showDeleteDialog" max-width="460" width="95%">
     <v-card title="Delete Question">
       <v-card-text>Are you sure you want to delete this customer question?</v-card-text>
       <v-card-actions>

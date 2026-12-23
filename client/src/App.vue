@@ -71,9 +71,9 @@ const subscribeNewsletter = () => {
           </form>
         </div>
       </div>
-      <div class="row align-items-center pb-5 pt-5 footer_bottom">
-        <div class="col-3 col-sm-6 col-md-7 col-lg-8 footer_bottom_border"></div>
-        <div class="col-9 col-sm-6 col-md-5 col-lg-4 footer_bottom_links text-end">
+      <div class="row align-items-center pb-4 pb-md-5 pt-4 pt-md-5 footer_bottom">
+        <div class="col-12 col-sm-6 col-md-7 col-lg-8 footer_bottom_border mb-3 mb-sm-0"></div>
+        <div class="col-12 col-sm-6 col-md-5 col-lg-4 footer_bottom_links">
           <RouterLink :to="{ name: router_names.terms }">Terms</RouterLink>
           <RouterLink :to="{ name: router_names.privacy }">Privacy</RouterLink>
           <RouterLink :to="{ name: router_names.cookies }">Cookies</RouterLink>
@@ -88,15 +88,21 @@ const subscribeNewsletter = () => {
   min-height: 55vh;
 }
 
+.footer_bottom_links {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
 .footer_bottom_links > a {
   color: var(--white-color);
   font-family: var(--first-font);
-  font-size: 16px;
+  font-size: 15px;
   font-style: normal;
   font-weight: 500;
   line-height: normal;
   text-transform: capitalize;
-  padding-left: 16px;
 }
 
 .footer_bottom_border {
@@ -110,10 +116,12 @@ const subscribeNewsletter = () => {
 }
 
 .mail_subscription > input {
-  width: 70%;
+  flex: 1 1 auto;
+  min-width: 0;
   background-color: transparent;
   color: var(--white-color);
-  padding: 9px 17px;
+  padding: 10px 14px;
+  font-size: 15px;
   border-radius: 3px 0px 0px 3px;
   border: 2px solid var(--seventh-color);
   outline: none;
@@ -125,7 +133,10 @@ const subscribeNewsletter = () => {
 }
 
 .mail_subscription > button {
-  width: 30%;
+  flex-shrink: 0;
+  padding: 10px 18px;
+  font-size: 15px;
+  font-weight: 600;
   background: var(--seventh-color);
   border: 2px solid var(--seventh-color);
   border-radius: 0 var(--bs-border-radius) var(--bs-border-radius) 0;
@@ -189,7 +200,13 @@ const subscribeNewsletter = () => {
 @media (max-width: 768px) {
   .footer_border {
     border-bottom: 1px solid var(--seventh-color);
-    margin: 25px 0;
+    margin: 20px 0;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .footer_bottom_links {
+    justify-content: center;
   }
 }
 </style>
