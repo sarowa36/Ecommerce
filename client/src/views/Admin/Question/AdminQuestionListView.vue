@@ -79,7 +79,7 @@ onMounted(loadQuestions)
     <div class="ps-lg-3 pt-4">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
-          <h2 class="text_theme mb-1">Product Questions</h2>
+          <h2 class="theme_heading mb-1">Product Questions</h2>
           <p class="text-muted mb-0">Answer customer inquiries about your products.</p>
         </div>
         <div class="form-check form-switch">
@@ -94,12 +94,12 @@ onMounted(loadQuestions)
         </div>
       </div>
 
-      <div v-if="questions.length === 0 && !uiStore.isLoading" class="theme_border bg-white p-5 text-center text-muted">
+      <div v-if="questions.length === 0 && !uiStore.isLoading" class="theme_card p-5 text-center text-muted">
         No product questions found.
       </div>
 
       <div v-else class="d-flex flex-column gap-3">
-        <div v-for="q in questions" :key="q.id" class="theme_border bg-white p-3 p-md-4 rounded">
+        <div v-for="q in questions" :key="q.id" class="theme_card p-3 p-md-4">
           <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
             <div>
               <RouterLink
@@ -122,9 +122,9 @@ onMounted(loadQuestions)
             </div>
           </div>
 
-          <div class="theme_bg_3 p-3 rounded mb-2">{{ q.questionText }}</div>
+          <div class="theme_bg_3 p-3 mb-2">{{ q.questionText }}</div>
 
-          <div v-if="q.answerText" class="answer_box p-3 rounded">
+          <div v-if="q.answerText" class="answer_box p-3">
             <div class="small fw-semibold text_theme mb-1">
               Answer · {{ formatDate(q.answeredAt) }}
             </div>
@@ -158,7 +158,7 @@ onMounted(loadQuestions)
       <v-card-actions>
         <v-spacer />
         <v-btn text="Cancel" @click="showDeleteDialog = false" />
-        <v-btn text="Delete" color="red" :loading="uiStore.isLoading" @click="confirmDelete" />
+        <v-btn text="Delete" color="error" :loading="uiStore.isLoading" @click="confirmDelete" />
       </v-card-actions>
     </v-card>
   </v-dialog>

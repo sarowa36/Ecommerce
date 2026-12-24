@@ -174,7 +174,7 @@ onMounted(() => {
       <v-card-actions>
         <v-spacer />
         <v-btn text="Cancel" @click="showDeleteDialog = false" />
-        <v-btn text="Delete" color="red" :loading="uiStore.isLoading" @click="confirmDelete" />
+        <v-btn text="Delete" color="error" :loading="uiStore.isLoading" @click="confirmDelete" />
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -187,7 +187,7 @@ onMounted(() => {
   margin: 0 auto 20px;
   transition: 0.3s;
   background: white;
-  border-radius: 6px;
+  border-radius: var(--bs-border-radius);
 }
 
 .address_mini {

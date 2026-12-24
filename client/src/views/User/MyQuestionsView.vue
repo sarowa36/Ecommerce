@@ -31,18 +31,18 @@ onMounted(async () => {
 <template>
   <DashboardLayout>
     <div class="ps-lg-3 pt-4">
-      <h2 class="text_theme mb-1">My Questions</h2>
+      <h2 class="theme_heading mb-1">My Questions</h2>
       <p class="text-muted mb-4">Questions you have asked about products and seller replies.</p>
 
-      <div v-if="questions.length === 0 && !uiStore.isLoading" class="theme_border bg-white p-5 text-center">
+      <div v-if="questions.length === 0 && !uiStore.isLoading" class="theme_card p-5 text-center">
         <FontAwesomeIcon icon="circle-question" class="fs-1 text_theme mb-3" />
-        <h5 class="text_theme">No questions asked yet</h5>
+        <h5 class="theme_heading">No questions asked yet</h5>
         <p class="text-muted mb-3">Have a question about a product? Visit any product page to ask the seller.</p>
         <RouterLink :to="{ name: router_names.shop }" class="btn btn-primary">Browse Products</RouterLink>
       </div>
 
       <div v-else class="d-flex flex-column gap-3">
-        <div v-for="q in questions" :key="q.id" class="theme_border bg-white p-3 p-md-4 rounded">
+        <div v-for="q in questions" :key="q.id" class="theme_card p-3 p-md-4">
           <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
             <RouterLink
               :to="{ name: router_names.product, params: { id: q.productId } }"
@@ -56,20 +56,17 @@ onMounted(async () => {
               />
               <span>{{ q.productName }}</span>
             </RouterLink>
-            <span
-              class="badge"
-              :class="q.answerText ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'"
-            >
+            <span :class="q.answerText ? 'theme_badge' : 'theme_badge_warn'">
               {{ q.answerText ? 'Answered' : 'Waiting for Answer' }}
             </span>
           </div>
 
-          <div class="theme_bg_3 p-3 rounded mb-2">
+          <div class="theme_bg_3 p-3 mb-2">
             <div class="small text-muted mb-1">Asked on {{ formatDate(q.createDate) }}</div>
             <div>{{ q.questionText }}</div>
           </div>
 
-          <div v-if="q.answerText" class="answer_box p-3 rounded">
+          <div v-if="q.answerText" class="answer_box p-3">
             <div class="small fw-semibold text_theme mb-1">
               Seller Answer <span v-if="q.answeredAt" class="fw-normal text-muted">· {{ formatDate(q.answeredAt) }}</span>
             </div>

@@ -37,7 +37,7 @@ onMounted(loadAddresses)
     <div class="ps-lg-3 pt-4">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
-          <h2 class="text_theme mb-1">My Addresses</h2>
+          <h2 class="theme_heading mb-1">My Addresses</h2>
           <p class="text-muted mb-0">Manage your saved delivery addresses.</p>
         </div>
         <button type="button" class="btn btn-outline-primary" @click="createAddress">

@@ -3,10 +3,13 @@
     import TextBox from '@/components/TextBox.vue';
     import { useLoginStore } from '@/stores/LoginStore';
     import { useCartStore } from "@/stores/CartStore"
+    import { useUiStore } from '@/stores/uiStore';
     import axios from "axios"
     import { router, router_names } from '@/router';
     import { IdentityPageLayout } from "@/components/identityPageLayout"
     import { VProgressCircular } from 'vuetify/components';
+
+    const uiStore = useUiStore();
 </script>
 <template>
     <identity-page-layout img="/LoginImage.svg">
@@ -19,9 +22,9 @@
             <TextBox placeholder="Password" type="password" v-model="model.password" :errorMessage="errors.password" />
         </div>
         <div class="col-md-7 form-group d-flex gap-2">
-            <button class="btn btn-outline-primary w-50 p-3" @click="sendRequest" :disabled="isLoading">
-                    <template v-if="isLoading">
-                        <VProgressCircular indeterminate />
+            <button class="btn btn-outline-primary w-50 p-3" @click="sendRequest" :disabled="uiStore.isLoading">
+                    <template v-if="uiStore.isLoading">
+                        <VProgressCircular indeterminate size="22" />
                     </template>
                     <template v-else>Sign In</template></button>
             <RouterLink :to="{ name: router_names.register }" class="btn btn-outline-primary w-50 p-3">Register</RouterLink>

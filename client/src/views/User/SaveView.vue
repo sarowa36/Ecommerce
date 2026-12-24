@@ -102,7 +102,7 @@ watch(() => route.params.id, loadSave)
 
       <div class="row align-items-center g-3">
         <div class="col-md-6">
-          <h2 class="text_theme mb-1">{{ saveList.name }}</h2>
+          <h2 class="theme_heading mb-1">{{ saveList.name }}</h2>
           <div class="text-muted small">
             {{ saveList.items.length }} {{ saveList.items.length === 1 ? 'product' : 'products' }}
           </div>
@@ -194,7 +194,7 @@ watch(() => route.params.id, loadSave)
       <v-card-actions>
         <v-spacer />
         <v-btn text="Cancel" @click="showDeleteListDialog = false" />
-        <v-btn text="Delete" color="red" :loading="uiStore.isLoading" @click="deleteSaveList" />
+        <v-btn text="Delete" color="error" :loading="uiStore.isLoading" @click="deleteSaveList" />
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -207,7 +207,7 @@ watch(() => route.params.id, loadSave)
       <v-card-actions>
         <v-spacer />
         <v-btn text="Cancel" @click="showDeleteItemDialog = false" />
-        <v-btn text="Remove" color="red" :loading="uiStore.isLoading" @click="confirmDeleteItem" />
+        <v-btn text="Remove" color="error" :loading="uiStore.isLoading" @click="confirmDeleteItem" />
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -219,14 +219,14 @@ watch(() => route.params.id, loadSave)
   grid-template-columns: 110px 1fr 190px;
   gap: 20px;
   align-items: center;
-  border-radius: 6px;
+  border-radius: var(--bs-border-radius);
 }
 
 .save_product_img {
   aspect-ratio: 1;
   width: 100%;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--bs-border-radius);
 }
 
 .save_product_actions {

@@ -46,7 +46,7 @@ onMounted(async () => {
     <div class="ps-lg-3 pt-4">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
-          <h2 class="text_theme mb-1">Admin Dashboard</h2>
+          <h2 class="theme_heading mb-1">Admin Dashboard</h2>
           <p class="text-muted mb-0">Store overview and quick management shortcuts.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
@@ -91,7 +91,7 @@ onMounted(async () => {
           <RouterLink :to="{ name: router_names.admin_order_list }" class="admin_stat theme_border d-block p-3">
             <div class="d-flex justify-content-between align-items-center">
               <span class="text-muted small">Pending Approval</span>
-              <FontAwesomeIcon icon="clock" class="text-warning" />
+              <FontAwesomeIcon icon="clock" style="color: var(--warning-color)" />
             </div>
             <div class="h3 text_theme mt-2 mb-0">{{ stats.waitingOrders }}</div>
           </RouterLink>
@@ -116,9 +116,9 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="theme_border p-4 bg-white">
+      <div class="theme_card p-4">
         <div class="d-flex justify-content-between align-items-center mb-3">
-          <h5 class="text_theme mb-0">Recent Orders</h5>
+          <h5 class="theme_heading mb-0">Recent Orders</h5>
           <RouterLink :to="{ name: router_names.admin_order_list }" class="small">View all</RouterLink>
         </div>
         <div v-if="recentOrders.length === 0" class="text-muted py-3">No orders found yet.</div>
@@ -137,7 +137,7 @@ onMounted(async () => {
                 <td class="fw-medium text_theme">#{{ order.id }}</td>
                 <td>{{ order.targetName || '-' }}</td>
                 <td>
-                  <span class="badge bg-light text-dark border">
+                  <span class="theme_badge">
                     {{ OrderStatusDescriber(order.orderStatus) }}
                   </span>
                 </td>
@@ -154,7 +154,8 @@ onMounted(async () => {
 <style scoped>
 .admin_stat {
   background: var(--white-color);
-  border-radius: 6px;
+  border-radius: var(--bs-border-radius);
+  border-top: 3px solid var(--first-color);
   transition: 0.2s;
 }
 

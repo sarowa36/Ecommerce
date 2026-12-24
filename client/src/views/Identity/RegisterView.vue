@@ -3,9 +3,12 @@
     import TextBox from '@/components/TextBox.vue';
     import axios from "axios"
     import { useLoginStore } from '@/stores/LoginStore';
+    import { useUiStore } from '@/stores/uiStore';
     import { router, router_names } from '@/router';
     import { IdentityPageLayout } from "@/components/identityPageLayout"
     import { VProgressCircular } from 'vuetify/components';
+
+    const uiStore = useUiStore();
 </script>
 <template>
     <identity-page-layout img="/registerimage.svg">
@@ -37,9 +40,9 @@
                     :errorMessage="errors.passwordConfirm" />
             </div>
             <div class="col-md-7 p-2">
-                <button class="btn btn-outline-primary p-3 w-100" @click="sendRequest" :disabled="isLoading">
-                    <template v-if="isLoading">
-                        <VProgressCircular indeterminate />
+                <button class="btn btn-outline-primary p-3 w-100" @click="sendRequest" :disabled="uiStore.isLoading">
+                    <template v-if="uiStore.isLoading">
+                        <VProgressCircular indeterminate size="22" />
                     </template>
                     <template v-else>Register</template></button>
             </div>

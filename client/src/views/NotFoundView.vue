@@ -6,9 +6,9 @@ import { router_names } from '@/router'
 
 <template>
   <div class="container py-5 my-5 text-center">
-    <div class="not_found_card theme_border mx-auto p-5 bg-white">
+    <div class="not_found_card theme_card mx-auto p-5">
       <div class="not_found_code text_theme">404</div>
-      <h2 class="text_theme mb-3">Page Not Found</h2>
+      <h2 class="theme_heading mb-3">Page Not Found</h2>
       <p class="text-muted mb-4">
         The page you are looking for might have been moved, removed, or does not exist.
       </p>
@@ -27,7 +27,7 @@ import { router_names } from '@/router'
 <style scoped>
 .not_found_card {
   max-width: 560px;
-  border-radius: 8px;
+  border-top: 4px solid var(--first-color);
 }
 
 .not_found_code {

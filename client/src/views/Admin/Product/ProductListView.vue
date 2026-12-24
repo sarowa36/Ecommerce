@@ -18,13 +18,13 @@ const uiStore = useUiStore();
           </v-card>
         </template>
         <template v-slot:item.rating="{ item }">
-          <v-rating :model-value="item.rating" color="orange-darken-2" density="compact" size="small" readonly></v-rating>
+          <v-rating :model-value="item.rating" color="#c8922a" density="compact" size="small" readonly></v-rating>
         </template>
         <template v-slot:item.actions="{ item,index }">
           <div class="d-flex flex-wrap justify-content-center gap-1 py-1">
-            <v-btn size="small" :to="{ name: router_names.product, params: { id: item.id } }" target="_blank">Show</v-btn>
-            <v-btn size="small" :to="{ name: router_names.admin_product_update, params: { id: item.id } }">Edit</v-btn>
-            <v-btn size="small" color="red" @click="showDeleteDialog(index)">Delete</v-btn>
+            <v-btn size="small" variant="outlined" color="primary" :to="{ name: router_names.product, params: { id: item.id } }" target="_blank">Show</v-btn>
+            <v-btn size="small" color="primary" :to="{ name: router_names.admin_product_update, params: { id: item.id } }">Edit</v-btn>
+            <v-btn size="small" variant="outlined" color="error" @click="showDeleteDialog(index)">Delete</v-btn>
           </div>
         </template>
       </v-data-table-server>
@@ -38,7 +38,7 @@ const uiStore = useUiStore();
             <v-card-actions>
                 <v-spacer></v-spacer>
                 <v-btn text="Cancel" @click="() => toggleDeleteDialog = false"></v-btn>
-                <v-btn text="Delete" color="red" @click="deleteProduct"></v-btn>
+                <v-btn text="Delete" color="error" @click="deleteProduct"></v-btn>
             </v-card-actions>
         </v-card>
     </v-dialog>

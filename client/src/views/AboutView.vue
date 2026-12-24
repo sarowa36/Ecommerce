@@ -12,7 +12,7 @@ const breadcrumbs = [new BreadcrumbValue({ text: 'About Us' })]
   <div class="container py-5">
     <div class="row align-items-center g-5 mb-5">
       <div class="col-lg-6">
-        <h2 class="text_theme mb-3">Crafted for Everyday Elegance</h2>
+        <h2 class="theme_heading mb-3">Crafted for Everyday Elegance</h2>
         <p class="text-muted lh-lg">
           Salsha brings together curated clothing and accessories designed for modern everyday style.
           We focus on timeless silhouettes, dependable fabric quality, and effortless shopping from
@@ -29,30 +29,30 @@ const breadcrumbs = [new BreadcrumbValue({ text: 'About Us' })]
       <div class="col-lg-6">
         <div class="row g-3">
           <div class="col-sm-6">
-            <div class="value_card theme_border p-4 h-100">
-              <FontAwesomeIcon icon="truck" class="value_icon text_theme mb-3" />
-              <h5 class="text_theme">Fast Delivery</h5>
+            <div class="value_card theme_card p-4 h-100">
+              <div class="value_icon_wrap mb-3"><FontAwesomeIcon icon="truck" class="value_icon text_theme" /></div>
+              <h5 class="theme_heading">Fast Delivery</h5>
               <p class="text-muted small mb-0">Reliable shipping with live cargo tracking on every order.</p>
             </div>
           </div>
           <div class="col-sm-6">
-            <div class="value_card theme_border p-4 h-100">
-              <FontAwesomeIcon icon="shield-halved" class="value_icon text_theme mb-3" />
-              <h5 class="text_theme">14-Day Returns</h5>
+            <div class="value_card theme_card p-4 h-100">
+              <div class="value_icon_wrap mb-3"><FontAwesomeIcon icon="shield-halved" class="value_icon text_theme" /></div>
+              <h5 class="theme_heading">14-Day Returns</h5>
               <p class="text-muted small mb-0">Simple, transparent return and cancellation guarantee.</p>
             </div>
           </div>
           <div class="col-sm-6">
-            <div class="value_card theme_border p-4 h-100">
-              <FontAwesomeIcon icon="credit-card" class="value_icon text_theme mb-3" />
-              <h5 class="text_theme">Secure Payments</h5>
+            <div class="value_card theme_card p-4 h-100">
+              <div class="value_icon_wrap mb-3"><FontAwesomeIcon icon="credit-card" class="value_icon text_theme" /></div>
+              <h5 class="theme_heading">Secure Payments</h5>
               <p class="text-muted small mb-0">Protected online checkout powered by Iyzipay.</p>
             </div>
           </div>
           <div class="col-sm-6">
-            <div class="value_card theme_border p-4 h-100">
-              <FontAwesomeIcon icon="headset" class="value_icon text_theme mb-3" />
-              <h5 class="text_theme">Dedicated Support</h5>
+            <div class="value_card theme_card p-4 h-100">
+              <div class="value_icon_wrap mb-3"><FontAwesomeIcon icon="headset" class="value_icon text_theme" /></div>
+              <h5 class="theme_heading">Dedicated Support</h5>
               <p class="text-muted small mb-0">Need help? Reach our team anytime via our contact page.</p>
             </div>
           </div>
@@ -64,11 +64,20 @@ const breadcrumbs = [new BreadcrumbValue({ text: 'About Us' })]
 
 <style scoped>
 .value_card {
-  background: var(--white-color);
-  border-radius: 6px;
+  border-top: 3px solid var(--first-color);
+}
+
+.value_icon_wrap {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--fifth-color);
+  border-radius: var(--bs-border-radius);
 }
 
 .value_icon {
-  font-size: 28px;
+  font-size: 22px;
 }
 </style>

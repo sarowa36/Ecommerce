@@ -94,15 +94,15 @@ onMounted(async () => {
 <template>
   <div class="theme_bg_3 mb-5">
     <div class="container-lg py-3 py-md-5 cart_stepper_wrapper">
-      <v-stepper v-model="currentStep" :items="['Items', 'Address & Payment']">
+      <v-stepper v-model="currentStep" :items="['Items', 'Address & Payment']" elevation="0" class="theme_border">
         <template v-slot:item.1>
           <div class="row py-2 py-md-4">
             <div class="col-xl-8">
-              <h3 class="mb-3 mb-md-4 text_theme">Your Cart</h3>
+              <h3 class="mb-3 mb-md-4 theme_heading">Your Cart</h3>
 
-              <div v-if="cartStore.items.length === 0" class="bg-white theme_border p-4 p-md-5 text-center">
+              <div v-if="cartStore.items.length === 0" class="theme_card p-4 p-md-5 text-center">
                 <FontAwesomeIcon icon="bag-shopping" class="fs-1 text_theme mb-3" />
-                <h5 class="text_theme">Your cart is empty</h5>
+                <h5 class="theme_heading">Your cart is empty</h5>
                 <p class="text-muted mb-3">Discover our collection and add items to your cart.</p>
                 <RouterLink :to="{ name: router_names.shop }" class="btn btn-primary">
                   Start Shopping
@@ -161,8 +161,8 @@ onMounted(async () => {
             </div>
 
             <div class="col-xl-4 ps-xl-4 mt-4 mt-xl-0">
-              <div class="bg-white cart_amount_section theme_border p-4">
-                <h4 class="text_theme">Summary</h4>
+              <div class="theme_card cart_amount_section p-4">
+                <h4 class="theme_heading">Summary</h4>
                 <ul class="cart_summary_list pt-2">
                   <li>
                     <div>Subtotal ({{ cartStore.totalItemCount }} items)</div>
@@ -170,7 +170,7 @@ onMounted(async () => {
                   </li>
                   <li>
                     <div>Shipping</div>
-                    <div class="text-success">Free</div>
+                    <div class="text_theme fw-medium">Free</div>
                   </li>
                   <li class="fw-bold text_theme">
                     <div>Total</div>
@@ -227,7 +227,7 @@ onMounted(async () => {
                 placeholder="Recipient phone number"
               />
               <div class="col-12">
-                <div v-if="addresses.length === 0" class="alert alert-light border d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div v-if="addresses.length === 0" class="theme_notice_muted d-flex justify-content-between align-items-center flex-wrap gap-2">
                   <span>You don't have a saved delivery address yet.</span>
                   <RouterLink :to="{ name: router_names.user_address }" class="btn btn-outline-primary btn-sm">
                     Add Delivery Address
@@ -262,7 +262,7 @@ onMounted(async () => {
 
   <div v-if="recommendedProducts.length > 0" class="container">
     <div class="row">
-      <h2 class="text-center text_theme">Best Sellers</h2>
+      <h2 class="text-center theme_heading">Best Sellers</h2>
       <div class="divider_line"></div>
       <div class="col-12 mt-4 mb-5">
         <Carousel
@@ -286,7 +286,7 @@ onMounted(async () => {
   width: 100%;
   align-items: center;
   margin-bottom: 16px;
-  border-radius: 6px;
+  border-radius: var(--bs-border-radius);
 }
 
 .cart_summary_list {

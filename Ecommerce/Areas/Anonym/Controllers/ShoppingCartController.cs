@@ -1,5 +1,6 @@
 using Ecommerce.Application.Abstractions.Services;
 using Ecommerce.Application.Common.Results;
+using Ecommerce.Application.DTOs.ShoppingCart;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Ecommerce.Areas.Anonym.Controllers;
@@ -17,9 +18,13 @@ public class ShoppingCartController : Controller
     }
 
     [HttpPost]
-    public async Task<IActionResult> AddOrUpdate(int productId, int quantity, Dictionary<string, string> variation)
+    public async Task<IActionResult> AddOrUpdate(AddOrUpdateCartItemDTO model)
     {
-        await _errorContainer.ExecuteAsync(() => _shoppingCartService.AddOrUpdateToCookieAsync(productId, quantity, variation));
+        await _errorContainer.ExecuteAsync(() =>
+            _shoppingCartService.AddOrUpdateToCookieAsync(
+                model.ProductId,
+                model.Quantity,
+                model.Variation ?? new Dictionary<string, string>()));
         return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
 

@@ -148,7 +148,11 @@ const loadSavedLists = async () => {
 }
 
 const addToCart = async () => {
-  const res = await cartStore.addOrUpdate(product.value.id, productCartCount.value, selectedVariation.value)
+  const cleanedVariation: Record<string, string> = {}
+  Object.entries(selectedVariation.value).forEach(([key, val]) => {
+    if (key && val) cleanedVariation[key] = val
+  })
+  const res = await cartStore.addOrUpdate(product.value.id, productCartCount.value, cleanedVariation)
   if (res.isSuccess) {
     await cartStore.loadCart()
     toast.success('Added to your cart.')
@@ -260,13 +264,13 @@ watch(() => route.params.id, loadAll)
         </Carousel>
       </div>
       <div class="col-lg-6 product_description mt-4 mt-lg-0">
-        <h3 class="text_theme">{{ product.name }}</h3>
-        <h4>${{ product.price }}</h4>
+        <h3 class="theme_heading">{{ product.name }}</h3>
+        <h4 class="text_theme fw-semibold">${{ product.price }}</h4>
 
         <div class="d-flex align-items-center gap-2 my-2">
           <v-rating
             :model-value="reviewSummary.averageRating"
-            color="orange-darken-2"
+            color="#c8922a"
             density="compact"
             size="small"
             half-increments
@@ -278,15 +282,19 @@ watch(() => route.params.id, loadAll)
           </span>
         </div>
 
-        <div v-for="(variation, index) in product.variation || []" :key="variation.id || index" class="mt-3">
+        <div
+          v-for="(variation, index) in (product.variation || []).filter((v) => v.id && v.value && v.value.length > 0)"
+          :key="variation.id || index"
+          class="mt-3"
+        >
           <h6 class="text_theme mb-1">Select {{ variation.name }}</h6>
           <v-chip-group
             v-if="variation.id"
             v-model="selectedVariation[variation.id]"
-            selected-class="text-primary"
+            selected-class="variation_chip_active"
             column
           >
-            <v-chip v-for="tag in variation.value" :key="tag" :value="tag" label>
+            <v-chip v-for="tag in variation.value" :key="tag" :value="tag" variant="outlined" label>
               {{ tag }}
             </v-chip>
           </v-chip-group>
@@ -393,11 +401,11 @@ watch(() => route.params.id, loadAll)
 
           <Tab :name="`Comments (${reviewSummary.reviewCount})`">
             <div class="mb-4">
-              <div v-if="reviewSummary.canReview" class="theme_border bg-white p-3 p-md-4 rounded mb-4">
-                <h5 class="text_theme mb-2">Write a Review</h5>
+              <div v-if="reviewSummary.canReview" class="theme_card p-3 p-md-4 mb-4">
+                <h5 class="theme_heading mb-2">Write a Review</h5>
                 <div class="mb-2 d-flex align-items-center gap-2">
                   <span class="small text-muted">Your Rating:</span>
-                  <v-rating v-model="reviewForm.rating" color="orange-darken-2" density="compact" hover />
+                  <v-rating v-model="reviewForm.rating" color="#c8922a" density="compact" hover />
                 </div>
                 <textarea
                   v-model="reviewForm.comment"
@@ -417,16 +425,16 @@ watch(() => route.params.id, loadAll)
                 </button>
               </div>
 
-              <div v-else-if="reviewSummary.hasReviewed" class="alert alert-success py-2 small">
+              <div v-else-if="reviewSummary.hasReviewed" class="theme_notice small">
                 You have already submitted a review for this product.
               </div>
 
-              <div v-else-if="loginStore.isLogged" class="alert alert-light border py-2 small text-muted">
+              <div v-else-if="loginStore.isLogged" class="theme_notice_muted small">
                 Only verified customers who have received this product can write a review.
               </div>
 
-              <div v-else class="alert alert-light border py-2 small d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span class="text-muted">Purchased this item? Sign in to leave a verified review.</span>
+              <div v-else class="theme_notice_muted small d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>Purchased this item? Sign in to leave a verified review.</span>
                 <RouterLink :to="{ name: router_names.login, query: { ReturnUrl: route.fullPath } }" class="btn btn-outline-primary btn-sm">
                   Sign In
                 </RouterLink>
@@ -438,11 +446,11 @@ watch(() => route.params.id, loadAll)
             </div>
 
             <div v-else class="d-flex flex-column gap-3">
-              <div v-for="rev in reviewSummary.reviews" :key="rev.id" class="theme_border bg-white p-3 p-md-4 rounded">
+              <div v-for="rev in reviewSummary.reviews" :key="rev.id" class="theme_card p-3 p-md-4">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                   <div class="d-flex align-items-center gap-2">
-                    <v-rating :model-value="rev.rating" color="orange-darken-2" density="compact" size="x-small" readonly />
-                    <span class="fw-medium">{{ rev.userName }}</span>
+                    <v-rating :model-value="rev.rating" color="#c8922a" density="compact" size="x-small" readonly />
+                    <span class="fw-medium text_theme">{{ rev.userName }}</span>
                     <span class="text-muted small">· {{ formatDate(rev.createDate) }}</span>
                   </div>
                   <button
@@ -455,7 +463,7 @@ watch(() => route.params.id, loadAll)
                   </button>
                 </div>
 
-                <p class="theme_bg_3 p-3 rounded mb-2 white-space-pre-line">{{ rev.comment }}</p>
+                <p class="theme_bg_3 p-3 mb-2 white-space-pre-line">{{ rev.comment }}</p>
 
                 <div class="d-flex align-items-center gap-2 small">
                   <span class="text-muted">Helpful?</span>
@@ -484,8 +492,8 @@ watch(() => route.params.id, loadAll)
 
           <Tab :name="`Questions (${questions.length})`">
             <div class="mb-4">
-              <div v-if="loginStore.isLogged" class="theme_border bg-white p-3 p-md-4 rounded mb-4">
-                <h5 class="text_theme mb-2">Ask a Question</h5>
+              <div v-if="loginStore.isLogged" class="theme_card p-3 p-md-4 mb-4">
+                <h5 class="theme_heading mb-2">Ask a Question</h5>
                 <textarea
                   v-model="questionText"
                   class="form-control mb-2"
@@ -504,8 +512,8 @@ watch(() => route.params.id, loadAll)
                   Submit Question
                 </button>
               </div>
-              <div v-else class="alert alert-light border py-2 small d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span class="text-muted">Have a question about this product? Sign in to ask the seller.</span>
+              <div v-else class="theme_notice_muted small d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>Have a question about this product? Sign in to ask the seller.</span>
                 <RouterLink :to="{ name: router_names.login, query: { ReturnUrl: route.fullPath } }" class="btn btn-outline-primary btn-sm">
                   Sign In
                 </RouterLink>
@@ -517,10 +525,10 @@ watch(() => route.params.id, loadAll)
             </div>
 
             <div v-else class="d-flex flex-column gap-3">
-              <div v-for="q in questions" :key="q.id" class="theme_border bg-white p-3 p-md-4 rounded">
+              <div v-for="q in questions" :key="q.id" class="theme_card p-3 p-md-4">
                 <div class="small text-muted mb-1">{{ q.userName }} · {{ formatDate(q.createDate) }}</div>
                 <div class="fw-medium mb-2">{{ q.questionText }}</div>
-                <div v-if="q.answerText" class="question_answer_box p-3 rounded">
+                <div v-if="q.answerText" class="question_answer_box p-3">
                   <div class="small fw-semibold text_theme mb-1">
                     Seller Answer <span v-if="q.answeredAt" class="fw-normal text-muted">· {{ formatDate(q.answeredAt) }}</span>
                   </div>
@@ -533,7 +541,7 @@ watch(() => route.params.id, loadAll)
       </div>
 
       <template v-if="bestSellers.length > 0">
-        <h2 class="text-center text_theme mt-5">You May Also Like</h2>
+        <h2 class="text-center theme_heading mt-5">You May Also Like</h2>
         <div class="divider_line mb-4"></div>
         <div class="col-12">
           <Carousel :loop="true" :responsive="{ 0: { items: 1, nav: false }, 768: { items: 2 }, 992: { items: 3 } }">
@@ -552,7 +560,7 @@ watch(() => route.params.id, loadAll)
   width: 100%;
   aspect-ratio: 4 / 5;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--bs-border-radius);
 }
 
 .product_cart_section {
@@ -600,7 +608,7 @@ watch(() => route.params.id, loadAll)
   left: 0;
   margin-top: 8px;
   z-index: 50;
-  border-radius: 6px;
+  border-radius: var(--bs-border-radius);
 }
 
 .save_btn_dropdown ul {

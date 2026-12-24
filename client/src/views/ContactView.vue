@@ -77,10 +77,10 @@ const submitForm = async () => {
       </div>
       <div class="col-lg-6 contact_form p-4 p-md-5 theme_bg_3">
         <form class="row" @submit.prevent="submitForm">
-          <h3 class="col-12 mb-3 text-center text_theme">Contact Us</h3>
+          <h3 class="col-12 mb-3 text-center theme_heading">Contact Us</h3>
 
           <div v-if="submitted" class="col-12 mb-3">
-            <div class="alert alert-success mb-0">
+            <div class="theme_notice">
               Thank you for reaching out! Your message has been received.
             </div>
           </div>

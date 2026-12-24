@@ -60,10 +60,10 @@ onMounted(loadMessages)
 <template>
   <DashboardLayout>
     <div class="ps-lg-3 pt-4">
-      <h2 class="text_theme mb-1">Contact Messages</h2>
+      <h2 class="theme_heading mb-1">Contact Messages</h2>
       <p class="text-muted mb-4">Customer messages submitted via the Contact Us page.</p>
 
-      <div v-if="messages.length === 0 && !uiStore.isLoading" class="theme_border bg-white p-5 text-center text-muted">
+      <div v-if="messages.length === 0 && !uiStore.isLoading" class="theme_card p-5 text-center text-muted">
         No contact messages yet.
       </div>
 
@@ -71,14 +71,14 @@ onMounted(loadMessages)
         <div
           v-for="msg in messages"
           :key="msg.id"
-          class="theme_border bg-white p-3 p-md-4 rounded"
+          class="theme_card p-3 p-md-4"
           :class="{ unread_card: !msg.isRead }"
         >
           <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
             <div>
               <div class="d-flex align-items-center gap-2">
-                <h5 class="text_theme mb-0">{{ msg.subject }}</h5>
-                <span v-if="!msg.isRead" class="badge bg-success">New</span>
+                <h5 class="theme_heading mb-0">{{ msg.subject }}</h5>
+                <span v-if="!msg.isRead" class="theme_badge_solid">New</span>
               </div>
               <div class="small text-muted mt-1">
                 {{ msg.name }} {{ msg.surname }} · {{ msg.email }}
@@ -112,7 +112,7 @@ onMounted(loadMessages)
       <v-card-actions>
         <v-spacer />
         <v-btn text="Cancel" @click="showDeleteDialog = false" />
-        <v-btn text="Delete" color="red" :loading="uiStore.isLoading" @click="confirmDelete" />
+        <v-btn text="Delete" color="error" :loading="uiStore.isLoading" @click="confirmDelete" />
       </v-card-actions>
     </v-card>
   </v-dialog>

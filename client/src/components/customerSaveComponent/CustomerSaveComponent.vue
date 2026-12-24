@@ -81,7 +81,7 @@ const remainingCount = computed(() => Math.max(0, (props.value.items?.length ?? 
 <style scoped>
 .savelist_item {
   padding: 18px 20px;
-  border-radius: 6px;
+  border-radius: var(--bs-border-radius);
   transition: 0.2s;
 }
 

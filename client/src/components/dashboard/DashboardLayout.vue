@@ -154,7 +154,7 @@ const toggleRole = (e: Event) => {
   .dashboard_sidebar_card {
     background-color: #fff;
     border: 1px solid color-mix(in srgb, var(--first-color) 25%, transparent);
-    border-radius: 8px;
+    border-radius: var(--bs-border-radius);
     padding: 12px 14px;
     margin-bottom: 12px;
   }

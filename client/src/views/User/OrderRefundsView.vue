@@ -21,10 +21,10 @@ onMounted(loadValues)
 <template>
   <DashboardLayout>
     <div class="ps-lg-3 pt-4">
-      <h2 class="text_theme mb-1">My Order Refunds</h2>
+      <h2 class="theme_heading mb-1">My Order Refunds</h2>
       <p class="text-muted mb-4">Track status and return shipping details for your refund requests.</p>
 
-      <div v-if="values.length === 0 && !uiStore.isLoading" class="theme_border bg-white p-5 text-center text-muted">
+      <div v-if="values.length === 0 && !uiStore.isLoading" class="theme_card p-5 text-center text-muted">
         You have no refund requests yet.
       </div>
 

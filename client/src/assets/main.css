@@ -115,6 +115,78 @@ right: calc(50% - 5px);
 }
 .theme_border{
   border: 1px solid color-mix(in srgb, var(--first-color) 25%, transparent);
+  border-radius: var(--bs-border-radius);
+}
+.theme_heading {
+  font-family: var(--first-title-font);
+  color: var(--first-color);
+  font-weight: 600;
+}
+.theme_card {
+  background-color: var(--white-color);
+  border: 1px solid color-mix(in srgb, var(--first-color) 25%, transparent);
+  border-radius: var(--bs-border-radius);
+}
+.theme_badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border-radius: var(--bs-border-radius);
+  background-color: var(--fifth-color);
+  color: var(--first-color);
+  border: 1px solid var(--sixth-color);
+}
+.theme_badge_solid {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-radius: var(--bs-border-radius);
+  background-color: var(--first-color);
+  color: var(--white-color);
+}
+.theme_badge_warn {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border-radius: var(--bs-border-radius);
+  background-color: var(--warning-soft-bg);
+  color: var(--warning-color);
+  border: 1px solid color-mix(in srgb, var(--warning-color) 30%, transparent);
+}
+.theme_notice {
+  background-color: var(--fifth-color);
+  color: var(--first-color);
+  border: 1px solid var(--sixth-color);
+  border-left: 3px solid var(--first-color);
+  border-radius: var(--bs-border-radius);
+  padding: 12px 16px;
+}
+.theme_notice_muted {
+  background-color: #f5f5f5;
+  color: var(--third-color);
+  border: 1px solid color-mix(in srgb, var(--first-color) 20%, transparent);
+  border-left: 3px solid var(--fourth-color);
+  border-radius: var(--bs-border-radius);
+  padding: 12px 16px;
+}
+.theme_notice_danger {
+  background-color: var(--danger-soft-bg);
+  color: var(--danger-color);
+  border: 1px solid color-mix(in srgb, var(--danger-color) 25%, transparent);
+  border-left: 3px solid var(--danger-color);
+  border-radius: var(--bs-border-radius);
+  padding: 10px 14px;
+}
+.variation_chip_active {
+  background-color: var(--first-color) !important;
+  color: var(--white-color) !important;
+  border-color: var(--first-color) !important;
 }
 @media (max-width: 768px) {
   .link_list {

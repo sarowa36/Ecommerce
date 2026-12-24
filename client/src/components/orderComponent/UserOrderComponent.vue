@@ -113,7 +113,7 @@ const cancelOrder = async () => {
 <template>
   <OrderLayout v-model="value">
     <template #actionButtons>
-      <span v-if="value.cargoCode" class="badge bg-light text-dark border px-3 py-2">
+      <span v-if="value.cargoCode" class="theme_badge px-3 py-2">
         <FontAwesomeIcon icon="truck" class="me-2 text_theme" />Cargo Code: {{ value.cargoCode }}
       </span>
       <button
@@ -141,8 +141,8 @@ const cancelOrder = async () => {
         <p class="text-muted small mb-3">
           Select the delivered items and quantities you want to return (within 14 days of order).
         </p>
-        <div v-if="errors.modelOnly" class="alert alert-danger py-2 small">{{ errors.modelOnly }}</div>
-        <div v-if="errors.items" class="alert alert-danger py-2 small">{{ errors.items }}</div>
+        <div v-if="errors.modelOnly" class="theme_notice_danger mb-2 small">{{ errors.modelOnly }}</div>
+        <div v-if="errors.items" class="theme_notice_danger mb-2 small">{{ errors.items }}</div>
 
         <div class="d-flex flex-column gap-2 mb-3">
           <div
@@ -202,7 +202,7 @@ const cancelOrder = async () => {
       <v-card-actions>
         <v-spacer />
         <v-btn text="Cancel" @click="showRefundDialog = false" />
-        <v-btn text="Submit Refund" color="red" :loading="uiStore.isLoading" @click="refundOrder" />
+        <v-btn text="Submit Refund" color="primary" :loading="uiStore.isLoading" @click="refundOrder" />
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -215,7 +215,7 @@ const cancelOrder = async () => {
       <v-card-actions>
         <v-spacer />
         <v-btn text="No" @click="showCancelDialog = false" />
-        <v-btn text="Yes, Cancel" color="red" :loading="uiStore.isLoading" @click="cancelOrder" />
+        <v-btn text="Yes, Cancel" color="error" :loading="uiStore.isLoading" @click="cancelOrder" />
       </v-card-actions>
     </v-card>
   </v-dialog>

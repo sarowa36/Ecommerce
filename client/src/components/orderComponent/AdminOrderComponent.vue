@@ -2,8 +2,11 @@
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import { OrderValue, OrderLayout,OrderStatus } from ".";
 import { VDialog, VCard, VBtn, VCardText, VCardActions, VSpacer } from "vuetify/components";
+import { useUiStore } from "@/stores/uiStore";
 import axios from "axios";
 import TextBox from "../TextBox.vue";
+
+const uiStore = useUiStore();
 defineProps({
     modelValue: {
         type: OrderValue,
@@ -14,28 +17,28 @@ defineProps({
 <template>
     <OrderLayout v-model="value">
         <template #actionButtons v-if="value.orderStatus == OrderStatus.WaitingApprove">
-            <button class="btn btn-success" @click="acceptOrder" :disabled="isLoading">
-                <FontAwesomeIcon icon="check" /> Accept
+            <button type="button" class="btn btn-primary btn-sm" @click="acceptOrder" :disabled="uiStore.isLoading">
+                <FontAwesomeIcon icon="check" class="me-1" /> Accept
             </button>
-            <button class="btn btn-danger" @click="ignoreOrder" :disabled="isLoading">
-                <FontAwesomeIcon icon="check" /> Ignore
+            <button type="button" class="btn btn-outline-danger btn-sm" @click="ignoreOrder" :disabled="uiStore.isLoading">
+                <FontAwesomeIcon icon="ban" class="me-1" /> Ignore
             </button>
         </template>
         <template #actionButtons v-else-if="value.orderStatus == OrderStatus.ApprovedAndPreparing">
             <TextBox placeholder="Enter Cargo Code" v-model="cargoCode" :errorMessage="errors.cargoCode" />
-            <button class="btn btn-success" @click="sendToCargo" :disabled="isLoading">
-                <FontAwesomeIcon icon="check" /> Kargo girişi
+            <button type="button" class="btn btn-primary btn-sm" @click="sendToCargo" :disabled="uiStore.isLoading">
+                <FontAwesomeIcon icon="truck" class="me-1" /> Send to Cargo
             </button>
-            <button class="btn btn-danger" @click="ignoreOrder" :disabled="isLoading">
-                <FontAwesomeIcon icon="check" /> Cancel
+            <button type="button" class="btn btn-outline-danger btn-sm" @click="ignoreOrder" :disabled="uiStore.isLoading">
+                <FontAwesomeIcon icon="ban" class="me-1" /> Cancel
             </button>
         </template>
         <template #actionButtons v-else-if="value.orderStatus == OrderStatus.OnCargo">
-            <button class="btn btn-success" @click="deliverOrder" :disabled="isLoading">
-                <FontAwesomeIcon icon="check" />Set Delivered
+            <button type="button" class="btn btn-primary btn-sm" @click="deliverOrder" :disabled="uiStore.isLoading">
+                <FontAwesomeIcon icon="check" class="me-1" /> Set Delivered
             </button>
-            <button class="btn btn-danger" @click="ignoreOrder" :disabled="isLoading">
-                <FontAwesomeIcon icon="check" /> Cancel
+            <button type="button" class="btn btn-outline-danger btn-sm" @click="ignoreOrder" :disabled="uiStore.isLoading">
+                <FontAwesomeIcon icon="ban" class="me-1" /> Cancel
             </button>
         </template>
     </OrderLayout>
@@ -50,7 +53,7 @@ defineProps({
                 <v-spacer></v-spacer>
 
                 <v-btn text="Cancel" @click="() => showRefundDialog = false"></v-btn>
-                <v-btn text="Refund" color="red" @click="refundOrder"></v-btn>
+                <v-btn text="Refund" color="error" @click="refundOrder"></v-btn>
             </v-card-actions>
         </v-card>
     </v-dialog>
@@ -62,7 +65,7 @@ defineProps({
             <v-card-actions>
                 <v-spacer></v-spacer>
                 <v-btn text="Cancel" @click="() => showCancelDialog = false"></v-btn>
-                <v-btn text="Yes" color="red" @click="cancelOrder"></v-btn>
+                <v-btn text="Yes" color="error" @click="cancelOrder"></v-btn>
             </v-card-actions>
         </v-card>
     </v-dialog>

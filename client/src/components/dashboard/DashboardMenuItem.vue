@@ -40,15 +40,20 @@ defineProps({
     font-size: 17px;
 }
 .dashboard_menu_item a{
-    padding: 10px 5px;
+    padding: 10px 8px;
     font-size: 15px;
     display: block;
-    color: #484848;
-    transition: 0.3s;
+    color: var(--third-color);
+    border-left: 2px solid transparent;
+    transition: 0.25s;
     width: 100%;
 }
-.dashboard_menu_item a:where(:hover/*, .router-link-active*/) {
-    color: var(--second-color);
+.dashboard_menu_item a:hover,
+.dashboard_menu_item a.router-link-exact-active {
+    color: var(--first-color);
+    background-color: var(--fifth-color);
+    border-left-color: var(--first-color);
+    font-weight: 500;
 }
 .dashboard_submenu_collapser {
     width: 20%;

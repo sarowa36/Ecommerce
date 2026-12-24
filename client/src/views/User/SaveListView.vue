@@ -98,7 +98,7 @@ onMounted(loadLists)
     <div class="ps-lg-3 pt-4">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
-          <h2 class="text_theme mb-1">My Saved Lists</h2>
+          <h2 class="theme_heading mb-1">My Saved Lists</h2>
           <p class="text-muted mb-0">Organize your favorite products into custom collections.</p>
         </div>
         <button type="button" class="btn btn-outline-primary" @click="openCreateDialog">
@@ -106,9 +106,9 @@ onMounted(loadLists)
         </button>
       </div>
 
-      <div v-if="lists.length === 0 && !uiStore.isLoading" class="theme_border bg-white p-5 text-center">
+      <div v-if="lists.length === 0 && !uiStore.isLoading" class="theme_card p-5 text-center">
         <FontAwesomeIcon icon="bookmark" class="fs-1 text_theme mb-3" />
-        <h5 class="text_theme">No saved lists yet</h5>
+        <h5 class="theme_heading">No saved lists yet</h5>
         <p class="text-muted mb-3">Create your first list to start bookmarking products you love.</p>
         <button type="button" class="btn btn-primary" @click="openCreateDialog">Create Your First List</button>
       </div>
@@ -169,7 +169,7 @@ onMounted(loadLists)
       <v-card-actions>
         <v-spacer />
         <v-btn text="Cancel" @click="showDeleteDialog = false" />
-        <v-btn text="Delete" color="red" :loading="uiStore.isLoading" @click="confirmDeleteList" />
+        <v-btn text="Delete" color="error" :loading="uiStore.isLoading" @click="confirmDeleteList" />
       </v-card-actions>
     </v-card>
   </v-dialog>

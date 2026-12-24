@@ -31,7 +31,40 @@ import { createAppPinia, hydrateAppStores } from './configs/pinia'
 
   const vuetify = createVuetify({
     components: { VDataTableServer, VBtn, VCard, VImg, VRating },
-    directives
+    directives,
+    theme: {
+      defaultTheme: 'salsha',
+      themes: {
+        salsha: {
+          dark: false,
+          colors: {
+            primary: '#224F34',
+            secondary: '#267D49',
+            accent: '#328B56',
+            surface: '#FFFFFF',
+            background: '#FFFFFF',
+            info: '#328B56',
+            success: '#267D49',
+            warning: '#9A6700',
+            error: '#A93838'
+          }
+        }
+      }
+    },
+    defaults: {
+      VBtn: {
+        rounded: '0',
+        style: 'border-radius: 3px; text-transform: none; letter-spacing: 0;'
+      },
+      VCard: {
+        rounded: '0',
+        style: 'border-radius: 3px;'
+      },
+      VChip: {
+        rounded: '0',
+        style: 'border-radius: 3px;'
+      }
+    }
   })
   app.use(vuetify)
 

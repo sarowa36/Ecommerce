@@ -319,7 +319,8 @@ a.nav_link {
 }
 
 .nav_cart_product_price {
-  color: #ffa900;
+  color: var(--second-color);
+  font-weight: 600;
   font-size: 14px;
 }
 
@@ -418,7 +419,7 @@ a.nav_link {
     overflow-y: auto;
     background-color: white;
     padding: 14px 16px;
-    border-radius: 8px;
+    border-radius: var(--bs-border-radius);
     border: 1px solid color-mix(in srgb, var(--first-color) 25%, transparent);
     box-shadow: 0px 12px 40px rgba(0, 0, 0, 0.16);
   }

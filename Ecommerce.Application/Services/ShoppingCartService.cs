@@ -34,7 +34,7 @@ public class ShoppingCartService : IShoppingCartService
 
     public async Task AddOrUpdateToCookieAsync(int productId, int quantity, Dictionary<string, string> variation)
     {
-        variation ??= new Dictionary<string, string>();
+        variation = NormalizeVariation(variation);
         var product = await _productRepository.GetByIdAsync(productId);
         if (product == null)
         {
@@ -57,7 +57,7 @@ public class ShoppingCartService : IShoppingCartService
         var cookieCart = _cookieCartStorage.GetCart();
         var existingItem = cookieCart.FirstOrDefault(x =>
             x.ProductId == productId
-            && x.Variation
+            && (x.Variation ?? new List<CookieSelectedProductVariation>())
                 .Select(y => new KeyValuePair<string, string>(y.Id, y.Value))
                 .OrderBy(y => y.Key)
                 .SequenceEqual(variation.OrderBy(y => y.Key)));
@@ -153,7 +153,7 @@ public class ShoppingCartService : IShoppingCartService
 
     public async Task AddOrUpdateAsync(ApplicationUser user, int productId, int quantity, Dictionary<string, string> variation)
     {
-        variation ??= new Dictionary<string, string>();
+        variation = NormalizeVariation(variation);
         if (quantity <= 0)
         {
             _errorContainer.AddModelOnlyError("Quantity Must Be Greater Than 0");
@@ -162,7 +162,7 @@ public class ShoppingCartService : IShoppingCartService
 
         var userItems = await _shoppingCartItemRepository.GetListAsync(x => x.UserId == user.Id && x.ProductId == productId);
         var existingItem = userItems.FirstOrDefault(x =>
-            x.Variation
+            (x.Variation ?? new List<SelectedProductVariation>())
                 .Select(y => new KeyValuePair<string, string>(y.Id, y.Value))
                 .OrderBy(y => y.Key)
                 .SequenceEqual(variation.OrderBy(y => y.Key)));
@@ -303,9 +303,25 @@ public class ShoppingCartService : IShoppingCartService
         }
     }
 
+    private static Dictionary<string, string> NormalizeVariation(Dictionary<string, string>? variation)
+    {
+        if (variation == null || variation.Count == 0)
+            return new Dictionary<string, string>();
+
+        return variation
+            .Where(x => !string.IsNullOrWhiteSpace(x.Key) && !string.IsNullOrWhiteSpace(x.Value))
+            .ToDictionary(x => x.Key, x => x.Value);
+    }
+
     private static bool IsVariationValid(Product product, Dictionary<string, string> variation)
     {
-        var productVariations = product.Variation ?? new List<ProductVariation>();
+        var productVariations = (product.Variation ?? new List<ProductVariation>())
+            .Where(x => !string.IsNullOrWhiteSpace(x.Id) && x.Value is { Count: > 0 })
+            .ToList();
+
+        if (productVariations.Count == 0)
+            return variation.Count == 0;
+
         return productVariations.All(x => variation.ContainsKey(x.Id) && x.Value.Contains(variation[x.Id]))
             && variation.All(x => productVariations.Any(y => y.Id == x.Key && y.Value.Contains(x.Value)));
     }

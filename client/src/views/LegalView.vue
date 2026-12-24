@@ -74,10 +74,10 @@ const breadcrumbs = computed(() => [new BreadcrumbValue({ text: legalDoc.value.t
 <template>
   <PageBannerComponent :breadcrumbList="breadcrumbs" :title="legalDoc.title" />
   <div class="container py-5">
-    <div class="legal_box theme_border bg-white p-4 p-md-5 mx-auto">
+    <div class="legal_box theme_card p-4 p-md-5 mx-auto">
       <div class="text-muted small mb-4">{{ legalDoc.updated }}</div>
       <div v-for="section in legalDoc.sections" :key="section.heading" class="mb-4">
-        <h5 class="text_theme mb-2">{{ section.heading }}</h5>
+        <h5 class="theme_heading mb-2">{{ section.heading }}</h5>
         <p class="text-muted lh-lg mb-0">{{ section.body }}</p>
       </div>
     </div>
@@ -87,6 +87,5 @@ const breadcrumbs = computed(() => [new BreadcrumbValue({ text: legalDoc.value.t
 <style scoped>
 .legal_box {
   max-width: 820px;
-  border-radius: 6px;
 }
 </style>

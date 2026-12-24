@@ -69,7 +69,7 @@ onMounted(async () => {
     <div class="ps-lg-3 pt-4">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
         <div>
-          <h2 class="text_theme mb-1">My Profile</h2>
+          <h2 class="theme_heading mb-1">My Profile</h2>
           <p class="text-muted mb-0">Manage your account details and track your activity.</p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
@@ -112,8 +112,8 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="theme_border p-4 bg-white">
-        <h5 class="text_theme mb-3">Account Details</h5>
+      <div class="theme_card p-4">
+        <h5 class="theme_heading mb-3">Account Details</h5>
 
         <div v-if="isEditing" class="row g-3">
           <div v-if="errors.modelOnly" class="col-12 text-danger small">{{ errors.modelOnly }}</div>
@@ -153,7 +153,7 @@ onMounted(async () => {
               <span
                 v-for="role in loginStore.user.roles"
                 :key="role"
-                class="badge bg-success-subtle text-success border border-success-subtle"
+                class="theme_badge"
               >
                 {{ role }}
               </span>
@@ -168,7 +168,8 @@ onMounted(async () => {
 <style scoped>
 .stat_card {
   background: var(--white-color);
-  border-radius: 6px;
+  border-radius: var(--bs-border-radius);
+  border-top: 3px solid var(--first-color);
   transition: 0.2s;
 }
 

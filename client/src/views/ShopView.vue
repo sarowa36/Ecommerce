@@ -141,7 +141,7 @@ watch(
       >
         <FontAwesomeIcon :icon="showMobileFilters ? 'xmark' : 'filter'" />
         <span>{{ showMobileFilters ? 'Hide Filters' : 'Filters & Sort' }}</span>
-        <span v-if="activeFilterCount > 0" class="badge bg-success rounded-pill">{{ activeFilterCount }}</span>
+        <span v-if="activeFilterCount > 0" class="theme_badge_solid">{{ activeFilterCount }}</span>
       </button>
       <button
         v-if="activeFilterCount > 0"

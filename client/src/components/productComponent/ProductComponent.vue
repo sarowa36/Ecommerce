@@ -59,7 +59,7 @@ defineProps({
 }
 
 .bs_star_icon {
-  color: #f59e0b;
+  color: var(--star-color);
   font-size: 0.85em;
 }
 
@@ -67,7 +67,7 @@ defineProps({
   height: fit-content;
   aspect-ratio: 12/16;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: var(--bs-border-radius);
 }
 
 @media (max-width: 575.98px) {
