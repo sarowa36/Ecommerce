@@ -1,14 +1,21 @@
-export function createRandomNumber(){
-    return parseInt(Math.random().toString().replace("0.","").substr(0,8));
-}
-export function dateToDateTimeString(date:Date){
-    let str=date.toLocaleString();
-    str=str.substring(0,str.length -3)
-    return str;
+export function createRandomNumber(): number {
+  return Math.floor(10000000 + Math.random() * 90000000)
 }
 
-export function enumToKeyArray(e:object):Array<any>{
-let enumNames=Object.keys(e);
-enumNames=enumNames.slice(enumNames.length/2,enumNames.length);
-return enumNames.map(x=>e[x]);
+export function dateToDateTimeString(date: Date | string): string {
+  const d = date instanceof Date ? date : new Date(date)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+export function enumToKeyArray<T extends Record<string, string | number>>(e: T): Array<T[keyof T]> {
+  return Object.keys(e)
+    .filter((k) => Number.isNaN(Number(k)))
+    .map((k) => e[k as keyof T])
 }

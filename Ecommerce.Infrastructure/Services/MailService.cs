@@ -45,14 +45,25 @@ public class MailService : IMailService
         var body = await _templateRenderer.RenderOrderEmailAsync(order);
         var linkedImages = new List<InlineImage>();
 
+        var webRoot = _webHostEnvironment.WebRootPath;
+        var webRootFull = string.IsNullOrWhiteSpace(webRoot)
+            ? string.Empty
+            : Path.GetFullPath(webRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
         foreach (var group in order.OrderItems.GroupBy(x => x.ProductId))
         {
             var item = group.First();
-            if (string.IsNullOrWhiteSpace(item.ProductImage))
+            if (string.IsNullOrWhiteSpace(item.ProductImage) || string.IsNullOrEmpty(webRootFull))
                 continue;
 
-            var fullPath = Path.Combine(_webHostEnvironment.WebRootPath, item.ProductImage.TrimStart('/', '\\'));
-            if (!File.Exists(fullPath))
+            if (item.ProductImage.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                || item.ProductImage.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var fullPath = Path.GetFullPath(Path.Combine(webRoot, item.ProductImage.TrimStart('/', '\\')));
+            if (!fullPath.StartsWith(webRootFull, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
                 continue;
 
             if (!ContentTypeProvider.TryGetContentType(fullPath, out var mimeType))

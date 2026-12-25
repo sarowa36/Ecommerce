@@ -35,7 +35,7 @@ onMounted(async () => {
     stats.value.totalOrders = ordersRes.data.count ?? 0
     recentOrders.value = (ordersRes.data.values ?? []).slice(0, 5)
   }
-  if (waitingRes.isSuccess) stats.value.waitingOrders = waitingRes.data.values?.length ?? 0
+  if (waitingRes.isSuccess) stats.value.waitingOrders = waitingRes.data.count ?? 0
   if (questionsRes.isSuccess) stats.value.unansweredQuestions = questionsRes.data?.length ?? 0
   if (messagesRes.isSuccess) stats.value.unreadMessages = (messagesRes.data ?? []).filter((m) => !m.isRead).length
 })

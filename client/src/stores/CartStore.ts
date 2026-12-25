@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import type { AxiosResponse } from 'axios'
 import { cartService } from '@/services'
-import { useLoginStore } from './LoginStore'
+import { useLoginStore, UserRole } from './LoginStore'
 import type { CartItemDto, SelectedProductVariation } from '@/types'
 
 class SelectedVariation implements SelectedProductVariation {
@@ -46,7 +46,8 @@ const useCartStore = defineStore('cart', {
   actions: {
     async loadCart() {
       const loginStore = useLoginStore()
-      const res = await cartService.getList(loginStore.isLogged)
+      const useUserCart = loginStore.isLogged && loginStore.user.roles.includes(UserRole.User)
+      const res = await cartService.getList(useUserCart)
       this.items = new Array<CartItem>()
       if (res.isSuccess && Array.isArray(res.data)) {
         res.data.forEach((element) => {
@@ -60,18 +61,21 @@ const useCartStore = defineStore('cart', {
       variation: Record<string, string>
     ): Promise<AxiosResponse<any, any>> {
       const loginStore = useLoginStore()
-      return await cartService.addOrUpdate(loginStore.isLogged, productId, quantity, variation)
+      const useUserCart = loginStore.isLogged && loginStore.user.roles.includes(UserRole.User)
+      return await cartService.addOrUpdate(useUserCart, productId, quantity, variation)
     },
     async updateQuantity(
       cartId: number | string,
       quantity: number
     ): Promise<AxiosResponse<any, any>> {
       const loginStore = useLoginStore()
-      return await cartService.updateQuantity(loginStore.isLogged, cartId, quantity)
+      const useUserCart = loginStore.isLogged && loginStore.user.roles.includes(UserRole.User)
+      return await cartService.updateQuantity(useUserCart, cartId, quantity)
     },
     async delete(cartId: number | string): Promise<AxiosResponse<any, any>> {
       const loginStore = useLoginStore()
-      return await cartService.remove(loginStore.isLogged, cartId)
+      const useUserCart = loginStore.isLogged && loginStore.user.roles.includes(UserRole.User)
+      return await cartService.remove(useUserCart, cartId)
     }
   }
 })

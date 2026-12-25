@@ -13,11 +13,16 @@ const cartStore = useCartStore()
 const errors = ref<ApiErrorMap>({})
 
 onMounted(async () => {
+  if (!loginStore.isLogged) {
+    router.replace('/')
+    return
+  }
+
   const response = await authService.logout()
   if (response.isSuccess) {
     loginStore.clearUser()
     await cartStore.loadCart()
-    router.push('/')
+    router.replace('/')
   } else {
     errors.value = response.data || {}
   }

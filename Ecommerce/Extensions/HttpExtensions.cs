@@ -13,9 +13,10 @@ public static class HttpExtensions
 
     public static async Task<Dictionary<string, object?>> GetAsSerializableObjectAsync(this HttpRequest request, object? model)
     {
+        var headers = request.Headers.ToDictionary(h => h.Key, h => h.Value.ToString());
         var result = new Dictionary<string, object?>
         {
-            ["headers"] = request.Headers,
+            ["headers"] = headers,
             ["route"] = request.RouteValues,
             ["method"] = request.Method,
             ["model"] = model
@@ -23,10 +24,11 @@ public static class HttpExtensions
 
         if (request.HasFormContentType)
         {
-            result["form"] = request.Form;
+            result["form"] = request.Form.ToDictionary(f => f.Key, f => f.Value.ToString());
         }
-        else
+        else if (request.Body.CanSeek)
         {
+            request.Body.Position = 0;
             using var memoryStream = new MemoryStream();
             await request.Body.CopyToAsync(memoryStream);
             var bodyString = Encoding.UTF8.GetString(memoryStream.ToArray());

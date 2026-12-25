@@ -80,7 +80,14 @@ public class ProductReviewService : IProductReviewService
         };
 
         await _reviewRepository.AddAsync(review);
-        await _unitOfWork.SaveChangesAsync();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateException")
+        {
+            _errorContainer.AddModelOnlyError("You have already reviewed this product.");
+        }
     }
 
     public async Task DeleteAsync(string userId, int reviewId)
@@ -98,9 +105,16 @@ public class ProductReviewService : IProductReviewService
 
     public async Task VoteAsync(string userId, VoteProductReviewDTO model)
     {
-        if (!await _reviewRepository.AnyAsync(r => r.Id == model.ReviewId))
+        var review = await _reviewRepository.FirstOrDefaultAsync(r => r.Id == model.ReviewId);
+        if (review == null)
         {
             _errorContainer.AddModelOnlyError("Review not found.");
+            return;
+        }
+
+        if (review.UserId == userId)
+        {
+            _errorContainer.AddModelOnlyError("You cannot vote on your own review.");
             return;
         }
 
@@ -124,6 +138,13 @@ public class ProductReviewService : IProductReviewService
             _reviewRepository.UpdateVote(existingVote);
         }
 
-        await _unitOfWork.SaveChangesAsync();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateException")
+        {
+            _errorContainer.AddModelOnlyError("Your vote could not be saved due to a concurrent update. Please try again.");
+        }
     }
 }

@@ -2,6 +2,8 @@ using Ecommerce.Application;
 using Ecommerce.Application.Abstractions.Services;
 using Ecommerce.Infrastructure;
 using Ecommerce.Services;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 
@@ -38,13 +40,29 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Ensure default Identity roles exist on startup so registration never fails on a fresh DB.
+using (var scope = app.Services.CreateScope())
+{
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+    foreach (var roleName in new[] { "User", "Admin" })
+    {
+        if (!await roleManager.RoleExistsAsync(roleName))
+            await roleManager.CreateAsync(new IdentityRole(roleName));
+    }
+}
+
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
+    app.UseSpaStaticFiles();
 }
 
 app.UseHttpsRedirection();
-app.UseSpaStaticFiles();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseCors("iyzico");

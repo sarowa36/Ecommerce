@@ -51,9 +51,18 @@ public class PaymentController : Controller
         var order = await _errorContainer.ExecuteAsync(() => _orderService.CreateOrderAsync(user!, shoppingCartItems!, address!, model.TargetName, model.TargetPhone));
         var paymentRequest = await _errorContainer.ExecuteAsync(() => _paymentService.StartPaymentAsync(order!, user!));
 
-        return _errorContainer.IsSuccess
-            ? Ok(new { redirect = paymentRequest?.PaymentPageUrl })
-            : BadRequest(_errorContainer.Errors);
+        if (_errorContainer.IsSuccess && order != null && paymentRequest != null)
+        {
+            if (!string.IsNullOrWhiteSpace(paymentRequest.Token))
+                await _orderService.SetOrderTokenAsync(order, paymentRequest.Token);
+
+            return Ok(new { redirect = paymentRequest.PaymentPageUrl });
+        }
+
+        if (order != null)
+            await _orderService.DeleteDraftOrderAsync(order);
+
+        return BadRequest(_errorContainer.Errors);
     }
 
     [HttpPost]
@@ -61,25 +70,39 @@ public class PaymentController : Controller
     {
         var result = await _errorContainer.ExecuteAsync(() => _paymentService.ProcessPaymentAsync(val));
         var order = await _errorContainer.ExecuteAsync(() => _orderService.UpdateOrderFromPaymentCallbackAsync(result!));
-        await _errorContainer.ExecuteAsync(() => _shoppingCartService.SetEmptyToCartAsync(order!.UserId));
 
-        if (_errorContainer.IsSuccess)
-            return Redirect("/User/Orders?CurrentOrder=" + result?.BasketId);
+        if (_errorContainer.IsSuccess && order != null)
+        {
+            if (order.OrderStatus == OrderStatus.WaitingApprove)
+            {
+                await _shoppingCartService.SetEmptyToCartAsync(order.UserId);
+                return Redirect("/User/Orders?CurrentOrder=" + order.Id);
+            }
 
-        return Content(
-            string.Join("<br>", _errorContainer.Errors.Select(x => $"{x.Key} => {x.Value}\n")),
-            "text/html");
+            return Redirect("/User/Cart?step=checkout&paymentError=1");
+        }
+
+        return Redirect("/User/Cart?step=checkout&paymentError=1");
     }
 
     [HttpPost]
-    public async Task<IActionResult> WebHook([FromBody] IyziWebhookDTO model)
+    public async Task<IActionResult> WebHook([FromBody] IyziWebhookDTO? model)
     {
+        if (model == null || string.IsNullOrWhiteSpace(model.Token))
+            return BadRequest();
+
         var requestObject = await HttpContext.Request.GetAsSerializableObjectAsync(model);
-        await _errorContainer.ExecuteAsync(() =>
-            _orderService.UpdateOrderStatusAsync(
-                model.Token,
-                model.Status == "SUCCESS" ? OrderStatus.WaitingApprove : OrderStatus.PaymentFail,
-                requestObject));
+        var retrieved = await _errorContainer.ExecuteAsync(() =>
+            _paymentService.ProcessPaymentAsync(new PaymentCallbackRequest { Token = model.Token }));
+
+        if (_errorContainer.IsSuccess && retrieved != null)
+        {
+            var transitionedOrder = await _errorContainer.ExecuteAsync(() =>
+                _orderService.ProcessWebhookPaymentAsync(retrieved, requestObject));
+
+            if (transitionedOrder != null)
+                await _shoppingCartService.SetEmptyToCartAsync(transitionedOrder.UserId);
+        }
 
         return Ok();
     }

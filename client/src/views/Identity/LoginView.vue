@@ -13,25 +13,27 @@
 </script>
 <template>
     <identity-page-layout img="/LoginImage.svg">
-        <h4 class="col-12 text-center font_roboto_mono text_theme">Login</h4>
-        <span class="col-12 text-danger white-space-pre-line text-center">{{ errors.modelOnly }}</span>
-        <div class="col-md-7 form-group">
-            <TextBox placeholder="Email" v-model="model.email" :errorMessage="errors.email" />
-        </div>
-        <div class="col-md-7 form-group">
-            <TextBox placeholder="Password" type="password" v-model="model.password" :errorMessage="errors.password" />
-        </div>
-        <div class="col-md-7 form-group d-flex gap-2">
-            <button class="btn btn-outline-primary w-50 p-3" @click="sendRequest" :disabled="uiStore.isLoading">
+        <form class="row justify-content-center w-100 g-3 m-0" @submit.prevent="sendRequest">
+            <h4 class="col-12 text-center font_roboto_mono text_theme">Login</h4>
+            <span v-if="errors.modelOnly" class="col-12 text-danger white-space-pre-line text-center">{{ errors.modelOnly }}</span>
+            <div class="col-md-7 form-group">
+                <TextBox placeholder="Email" v-model="model.email" :errorMessage="errors.email" />
+            </div>
+            <div class="col-md-7 form-group">
+                <TextBox placeholder="Password" type="password" v-model="model.password" :errorMessage="errors.password" />
+            </div>
+            <div class="col-md-7 form-group d-flex gap-2">
+                <button type="submit" class="btn btn-outline-primary w-50 p-3" :disabled="uiStore.isLoading">
                     <template v-if="uiStore.isLoading">
                         <VProgressCircular indeterminate size="22" />
                     </template>
                     <template v-else>Sign In</template></button>
-            <RouterLink :to="{ name: router_names.register }" class="btn btn-outline-primary w-50 p-3">Register</RouterLink>
-        </div>
-        <div class="col-md-7 text-center">
-            <RouterLink :to="{name:router_names.forgot_password_request}" class="fs-5 font_roboto_mono text_theme">Forgot Password?</RouterLink>
-        </div>
+                <RouterLink :to="{ name: router_names.register }" class="btn btn-outline-primary w-50 p-3">Register</RouterLink>
+            </div>
+            <div class="col-md-7 text-center">
+                <RouterLink :to="{name:router_names.forgot_password_request}" class="fs-5 font_roboto_mono text_theme">Forgot Password?</RouterLink>
+            </div>
+        </form>
     </identity-page-layout>
 </template>
 <script>
@@ -55,7 +57,13 @@
                     await this.loginStore.loadUser();
                     await this.cartStore.loadCart();
                     const returnUrl = this.$route.query.ReturnUrl;
-                    if (typeof returnUrl === "string" && returnUrl.startsWith("/") && !returnUrl.startsWith("//"))
+                    if (
+                        typeof returnUrl === "string"
+                        && returnUrl.startsWith("/")
+                        && !returnUrl.startsWith("//")
+                        && !returnUrl.toLowerCase().startsWith("/logout")
+                        && !returnUrl.toLowerCase().startsWith("/login")
+                    )
                         router.push(returnUrl);
                     else
                         router.push("/")

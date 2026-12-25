@@ -10,6 +10,14 @@ public class LocalFileStorageService : IFileStorageService
     private const int MaxImageWidth = 1920;
     private const int MaxImageHeight = 1080;
 
+    private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".webp"
+    };
+
     private readonly IWebHostEnvironment _webHostEnvironment;
 
     public LocalFileStorageService(IWebHostEnvironment webHostEnvironment)
@@ -19,49 +27,59 @@ public class LocalFileStorageService : IFileStorageService
 
     public async Task<string> SaveFileAsync(FileUploadItem file, string relativeFolder)
     {
-        if (file.Content == null || file.Length <= 2 || string.IsNullOrWhiteSpace(file.FileName) || relativeFolder.Length <= 4)
+        if (file.Content == null
+            || file.Length <= 2
+            || string.IsNullOrWhiteSpace(file.FileName)
+            || string.IsNullOrWhiteSpace(relativeFolder)
+            || string.IsNullOrWhiteSpace(_webHostEnvironment.WebRootPath))
+        {
+            return string.Empty;
+        }
+
+        var ext = Path.GetExtension(file.FileName);
+        if (string.IsNullOrWhiteSpace(ext) || !AllowedImageExtensions.Contains(ext))
             return string.Empty;
 
-        var safeFileName = Path.GetFileName(file.FileName);
+        var normalizedExt = ext.ToLowerInvariant();
+        var safeFileName = $"{Guid.NewGuid():N}{normalizedExt}";
         var baseFolder = Path.Combine(_webHostEnvironment.WebRootPath, relativeFolder);
         Directory.CreateDirectory(baseFolder);
 
-        string uniqueFolder;
-        string uniqueId;
-        do
-        {
-            uniqueId = Guid.NewGuid().ToString();
-            uniqueFolder = Path.Combine(baseFolder, uniqueId);
-        } while (Directory.Exists(uniqueFolder));
-
+        var uniqueId = Guid.NewGuid().ToString();
+        var uniqueFolder = Path.Combine(baseFolder, uniqueId);
         Directory.CreateDirectory(uniqueFolder);
         var physicalPath = Path.Combine(uniqueFolder, safeFileName);
 
-        var isImage = !string.IsNullOrEmpty(file.ContentType)
-            && file.ContentType.Contains("image", StringComparison.OrdinalIgnoreCase);
-
-        if (isImage)
+        var saved = await SaveVerifiedImageWithMaxBoundsAsync(file.Content, physicalPath, normalizedExt);
+        if (!saved)
         {
-            await SaveImageWithMaxBoundsAsync(file.Content, physicalPath, safeFileName);
-        }
-        else
-        {
-            await using var fs = new FileStream(physicalPath, FileMode.Create, FileAccess.Write, FileShare.None);
-            await file.Content.CopyToAsync(fs);
+            try
+            {
+                if (Directory.Exists(uniqueFolder))
+                    Directory.Delete(uniqueFolder, recursive: true);
+            }
+            catch
+            {
+                // Best-effort cleanup of empty folder.
+            }
+            return string.Empty;
         }
 
         var relativeUrl = "/" + Path.Combine(relativeFolder, uniqueId, safeFileName).Replace('\\', '/').TrimStart('/');
         return relativeUrl;
     }
 
-    private static async Task SaveImageWithMaxBoundsAsync(Stream source, string physicalPath, string fileName)
+    private static async Task<bool> SaveVerifiedImageWithMaxBoundsAsync(Stream source, string physicalPath, string ext)
     {
         using var buffer = new MemoryStream();
         await source.CopyToAsync(buffer);
         buffer.Position = 0;
 
         using var bitmap = SKBitmap.Decode(buffer);
-        if (bitmap != null && (bitmap.Width > MaxImageWidth || bitmap.Height > MaxImageHeight))
+        if (bitmap == null || bitmap.Width <= 0 || bitmap.Height <= 0)
+            return false;
+
+        if (bitmap.Width > MaxImageWidth || bitmap.Height > MaxImageHeight)
         {
             var scale = Math.Min((double)MaxImageWidth / bitmap.Width, (double)MaxImageHeight / bitmap.Height);
             var targetWidth = Math.Max(1, (int)Math.Round(bitmap.Width * scale));
@@ -69,28 +87,31 @@ public class LocalFileStorageService : IFileStorageService
 
             using var resized = bitmap.Resize(new SKImageInfo(targetWidth, targetHeight), SKSamplingOptions.Default);
             using var image = SKImage.FromBitmap(resized ?? bitmap);
-            using var encoded = image.Encode(GetEncodedFormat(fileName), 90);
+            using var encoded = image.Encode(GetEncodedFormat(ext), 90);
             if (encoded != null)
             {
                 await using var fs = new FileStream(physicalPath, FileMode.Create, FileAccess.Write, FileShare.None);
                 encoded.SaveTo(fs);
-                return;
+                return true;
             }
         }
 
-        buffer.Position = 0;
+        using var originalImage = SKImage.FromBitmap(bitmap);
+        using var originalEncoded = originalImage.Encode(GetEncodedFormat(ext), 92);
+        if (originalEncoded == null)
+            return false;
+
         await using var originalFs = new FileStream(physicalPath, FileMode.Create, FileAccess.Write, FileShare.None);
-        await buffer.CopyToAsync(originalFs);
+        originalEncoded.SaveTo(originalFs);
+        return true;
     }
 
-    private static SKEncodedImageFormat GetEncodedFormat(string fileName)
+    private static SKEncodedImageFormat GetEncodedFormat(string ext)
     {
-        return Path.GetExtension(fileName).ToLowerInvariant() switch
+        return ext switch
         {
             ".png" => SKEncodedImageFormat.Png,
             ".webp" => SKEncodedImageFormat.Webp,
-            ".gif" => SKEncodedImageFormat.Gif,
-            ".bmp" => SKEncodedImageFormat.Bmp,
             _ => SKEncodedImageFormat.Jpeg
         };
     }

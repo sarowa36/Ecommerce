@@ -15,7 +15,11 @@ export async function hydrateAppStores(pinia: Pinia) {
   const loginStore = useLoginStore(pinia)
   const cartStore = useCartStore(pinia)
 
-  // Load auth state before cart so authenticated users always load DB cart instead of cookie cart
-  await Promise.all([categoryStore.load(), loginStore.loadUser()])
-  await cartStore.loadCart()
+  // Use allSettled/try-catch so the SPA always mounts even if the backend is temporarily unreachable.
+  await Promise.allSettled([categoryStore.load(), loginStore.loadUser()])
+  try {
+    await cartStore.loadCart()
+  } catch {
+    // Guest/offline fallback: keep empty cart state.
+  }
 }

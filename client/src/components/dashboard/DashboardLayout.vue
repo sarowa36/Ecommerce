@@ -1,23 +1,32 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { DashboardMenuItemValue, DashboardMenuItem } from './'
-import { useLoginStore, UserRole } from '@/stores/LoginStore'
+import { useLoginStore } from '@/stores/LoginStore'
+import { useUiStore } from '@/stores/uiStore'
 import { router_names } from '@/router'
 
 const route = useRoute()
+const router = useRouter()
 const loginStore = useLoginStore()
+const uiStore = useUiStore()
 const isMobileMenuOpen = ref(false)
 
 watch(
-  () => route.fullPath,
-  () => {
+  () => route.path,
+  (path) => {
     isMobileMenuOpen.value = false
-  }
+    if (path.startsWith('/Admin')) {
+      uiStore.setDashboardMode('admin')
+    } else if (path.startsWith('/User')) {
+      uiStore.setDashboardMode('user')
+    }
+  },
+  { immediate: true }
 )
 
-const isAdminMode = computed(() => loginStore.user.roles.includes(UserRole.Admin))
+const isAdminMode = computed(() => uiStore.dashboardMode === 'admin')
 
 const userMenuItems: DashboardMenuItemValue[] = [
   new DashboardMenuItemValue({ icon: 'user-pen', link: { name: router_names.user_profile }, text: 'Profile Detail' }),
@@ -60,7 +69,13 @@ const adminMenuItems: DashboardMenuItemValue[] = [
 
 const toggleRole = (e: Event) => {
   const checked = (e.currentTarget as HTMLInputElement).checked
-  loginStore.user.roles = [checked ? UserRole.Admin : UserRole.User]
+  uiStore.setDashboardMode(checked ? 'admin' : 'user')
+  isMobileMenuOpen.value = false
+  if (checked && !route.path.startsWith('/Admin')) {
+    router.push({ name: router_names.admin_dashboard })
+  } else if (!checked && route.path.startsWith('/Admin')) {
+    router.push({ name: loginStore.isLogged ? router_names.user_profile : router_names.home })
+  }
 }
 </script>
 
@@ -105,7 +120,7 @@ const toggleRole = (e: Event) => {
               <label class="form-check-label small">Admin</label>
             </div>
             <hr class="my-2" />
-            <ul class="dashboard_menu mb-0">
+            <ul class="dashboard_menu mb-0" @click="isMobileMenuOpen = false">
               <DashboardMenuItem
                 v-for="(item, index) in isAdminMode ? adminMenuItems : userMenuItems"
                 :key="index"

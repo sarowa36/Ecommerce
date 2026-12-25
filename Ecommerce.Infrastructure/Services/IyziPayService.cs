@@ -42,10 +42,12 @@ public class IyziPayService : IPaymentService
     {
         var cityName = order.Address != null ? _citiesAndDistricts.GetCity(order.Address.CityId)?.Name ?? string.Empty : string.Empty;
         var districtName = order.Address != null ? _citiesAndDistricts.GetDistrict(order.Address.DistrictId)?.Name ?? string.Empty : string.Empty;
-        var zip = order.Address?.Zip.ToString() ?? string.Empty;
+        var rawZip = order.Address?.Zip?.Trim() ?? string.Empty;
+        var zip = rawZip.All(char.IsDigit) && rawZip.Length is > 0 and < 5 ? rawZip.PadLeft(5, '0') : rawZip;
         var detail = order.Address?.Detail ?? string.Empty;
         var fullAddress = $"{cityName}/{districtName} Posta Kodu:{zip} {detail}";
 
+        var scheme = HttpContext?.Request.Scheme ?? "https";
         var host = HttpContext?.Request.Host.ToString() ?? string.Empty;
         var request = new CreateCheckoutFormInitializeRequest
         {
@@ -55,7 +57,7 @@ public class IyziPayService : IPaymentService
             Currency = Currency.TRY.ToString(),
             BasketId = order.Id.ToString(),
             PaymentGroup = PaymentGroup.PRODUCT.ToString(),
-            CallbackUrl = $"https://{host}/api/User/Payment/callback",
+            CallbackUrl = $"{scheme}://{host}/api/User/Payment/callback",
             EnabledInstallments = new List<int> { 1, 2, 3, 4, 5, 6 },
             Buyer = new Buyer
             {
@@ -106,14 +108,21 @@ public class IyziPayService : IPaymentService
         }
 
         var checkoutFormInitialize = CheckoutFormInitialize.Create(request, _options);
-        var isSuccess = string.Equals(checkoutFormInitialize.Status, "success", StringComparison.OrdinalIgnoreCase);
+        var isSuccess = string.Equals(checkoutFormInitialize.Status, "success", StringComparison.OrdinalIgnoreCase)
+                        && !string.IsNullOrWhiteSpace(checkoutFormInitialize.PaymentPageUrl);
 
-        if (!isSuccess && !string.IsNullOrWhiteSpace(checkoutFormInitialize.ErrorMessage))
-            _errorContainer.AddModelOnlyError(checkoutFormInitialize.ErrorMessage);
+        if (!isSuccess)
+        {
+            _errorContainer.AddModelOnlyError(
+                !string.IsNullOrWhiteSpace(checkoutFormInitialize.ErrorMessage)
+                    ? checkoutFormInitialize.ErrorMessage
+                    : "Payment initialization failed. Please try again.");
+        }
 
         return Task.FromResult(new PaymentInitResult
         {
             IsSuccess = isSuccess,
+            Token = checkoutFormInitialize.Token,
             PaymentPageUrl = checkoutFormInitialize.PaymentPageUrl,
             ErrorMessage = checkoutFormInitialize.ErrorMessage
         });
@@ -144,6 +153,7 @@ public class IyziPayService : IPaymentService
         var paymentId = ExtractPaymentId(orderRefund.Order.PaymentResult);
         var refundRequest = new CreateAmountBasedRefundRequest
         {
+            Locale = Locale.TR.ToString(),
             Ip = GetIp(),
             PaymentId = paymentId,
             Price = orderRefund.TotalRefundAmount.ToString(CultureInfo.GetCultureInfo("en-US"))
@@ -157,9 +167,10 @@ public class IyziPayService : IPaymentService
         var paymentId = ExtractPaymentId(order.PaymentResult);
         var refundRequest = new CreateAmountBasedRefundRequest
         {
+            Locale = Locale.TR.ToString(),
             Ip = GetIp(),
             PaymentId = paymentId,
-            Price = order.TotalPrice.ToString(CultureInfo.GetCultureInfo("en-US"))
+            Price = order.PaidPrice.ToString(CultureInfo.GetCultureInfo("en-US"))
         };
 
         return ExecuteRefund(refundRequest);
@@ -170,6 +181,7 @@ public class IyziPayService : IPaymentService
         var paymentId = ExtractPaymentId(order.PaymentResult);
         var cancelRequest = new CreateCancelRequest
         {
+            Locale = Locale.TR.ToString(),
             Ip = GetIp(),
             PaymentId = paymentId,
             Description = description
@@ -186,6 +198,47 @@ public class IyziPayService : IPaymentService
             RawJson = JsonConvert.SerializeObject(cancel),
             ErrorMessage = cancel.ErrorMessage
         });
+    }
+
+    public Task<PaymentOperationResult> CancelOrRefundOrderAsync(Order order, string description = "")
+    {
+        var paymentId = ExtractPaymentId(order.PaymentResult);
+        if (string.IsNullOrWhiteSpace(paymentId))
+        {
+            _errorContainer.AddModelOnlyError("Payment record not found for this order.");
+            return Task.FromResult(new PaymentOperationResult { IsSuccess = false, ErrorMessage = "Payment record not found" });
+        }
+
+        // Try same-day POS Cancel first if created today; fall back to Refund if bank batch settlement already closed.
+        if (order.CreateDate.Date == DateTime.Now.Date)
+        {
+            var cancelRequest = new CreateCancelRequest
+            {
+                Locale = Locale.TR.ToString(),
+                Ip = GetIp(),
+                PaymentId = paymentId,
+                Description = description
+            };
+            var cancel = Cancel.Create(cancelRequest, _options);
+            if (string.Equals(cancel.Status, "success", StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult(new PaymentOperationResult
+                {
+                    IsSuccess = true,
+                    RawJson = JsonConvert.SerializeObject(cancel)
+                });
+            }
+        }
+
+        var refundRequest = new CreateAmountBasedRefundRequest
+        {
+            Locale = Locale.TR.ToString(),
+            Ip = GetIp(),
+            PaymentId = paymentId,
+            Price = order.PaidPrice.ToString(CultureInfo.GetCultureInfo("en-US"))
+        };
+
+        return ExecuteRefund(refundRequest);
     }
 
     private Task<PaymentOperationResult> ExecuteRefund(CreateAmountBasedRefundRequest refundRequest)

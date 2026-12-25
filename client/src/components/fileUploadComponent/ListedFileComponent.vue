@@ -17,13 +17,13 @@ defineEmits(["remove", "showLightbox"])
             </div>
         </div>
         <div class="file_buttons">
-            <button class="btn file_show" @click='$emit("showLightbox", modelValue)'>
+            <button type="button" class="btn file_show" @click='$emit("showLightbox", modelValue)'>
                 <FontAwesomeIcon icon="eye" />
             </button>
-            <button class="btn file_move">
+            <button type="button" class="btn file_move">
                 <FontAwesomeIcon icon="arrows-up-down-left-right" />
             </button>
-            <button class="btn file_remove" @click="$emit('remove')">
+            <button type="button" class="btn file_remove" @click="$emit('remove')">
                 <FontAwesomeIcon icon="close" />
             </button>
         </div>

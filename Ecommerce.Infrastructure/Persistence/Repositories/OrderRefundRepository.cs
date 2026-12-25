@@ -19,8 +19,8 @@ public class OrderRefundRepository : GenericRepository<OrderRefund>, IOrderRefun
             .Where(x => x.UserId == userId)
             .OrderByDescending(x => x.CreateDate);
 
-        if (index != null && count != null)
-            query = query.Skip(index.Value).Take(count.Value);
+        if (index != null && count is > 0)
+            query = query.Skip(Math.Max(0, index.Value)).Take(count.Value);
 
         return query.ToListAsync(cancellationToken);
     }
@@ -35,8 +35,8 @@ public class OrderRefundRepository : GenericRepository<OrderRefund>, IOrderRefun
         if (status != null)
             query = query.Where(x => x.OrderRefundStatus == status);
 
-        if (index != null && count != null)
-            query = query.Skip(index.Value).Take(count.Value);
+        if (index != null && count is > 0)
+            query = query.Skip(Math.Max(0, index.Value)).Take(count.Value);
 
         return query.ToListAsync(cancellationToken);
     }

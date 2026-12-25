@@ -12,6 +12,8 @@ namespace Ecommerce.Application.Services;
 
 public class ShoppingCartService : IShoppingCartService
 {
+    private const int MaxItemQuantity = 99;
+
     private readonly ICookieCartStorage _cookieCartStorage;
     private readonly IProductRepository _productRepository;
     private readonly IShoppingCartItemRepository _shoppingCartItemRepository;
@@ -35,6 +37,12 @@ public class ShoppingCartService : IShoppingCartService
     public async Task AddOrUpdateToCookieAsync(int productId, int quantity, Dictionary<string, string> variation)
     {
         variation = NormalizeVariation(variation);
+        if (quantity is <= 0 or > MaxItemQuantity)
+        {
+            _errorContainer.AddModelOnlyError($"Quantity must be between 1 and {MaxItemQuantity}.");
+            return;
+        }
+
         var product = await _productRepository.GetByIdAsync(productId);
         if (product == null)
         {
@@ -48,12 +56,6 @@ public class ShoppingCartService : IShoppingCartService
             return;
         }
 
-        if (quantity <= 0)
-        {
-            _errorContainer.AddModelOnlyError("Quantity Must Be Greater Than 0");
-            return;
-        }
-
         var cookieCart = _cookieCartStorage.GetCart();
         var existingItem = cookieCart.FirstOrDefault(x =>
             x.ProductId == productId
@@ -64,7 +66,7 @@ public class ShoppingCartService : IShoppingCartService
 
         if (existingItem != null)
         {
-            existingItem.Quantity += quantity;
+            existingItem.Quantity = Math.Min(MaxItemQuantity, existingItem.Quantity + quantity);
         }
         else
         {
@@ -87,9 +89,9 @@ public class ShoppingCartService : IShoppingCartService
 
     public Task UpdateCookieCartItemQuantityAsync(string cartId, int quantity)
     {
-        if (quantity <= 0)
+        if (quantity is <= 0 or > MaxItemQuantity)
         {
-            _errorContainer.AddModelOnlyError("Quantity is unacceptable");
+            _errorContainer.AddModelOnlyError($"Quantity must be between 1 and {MaxItemQuantity}.");
             return Task.CompletedTask;
         }
 
@@ -143,8 +145,8 @@ public class ShoppingCartService : IShoppingCartService
                 ProductImage = product.Images.FirstOrDefault(),
                 ProductName = product.Name,
                 ProductPrice = product.Price,
-                Quantity = cookieVal.Quantity,
-                SelectedVariation = cookieVal.Variation.Select(x => x.ToVM()).ToList()
+                Quantity = Math.Clamp(cookieVal.Quantity, 1, MaxItemQuantity),
+                SelectedVariation = (cookieVal.Variation ?? new List<CookieSelectedProductVariation>()).Select(x => x.ToVM()).ToList()
             });
         }
 
@@ -154,9 +156,22 @@ public class ShoppingCartService : IShoppingCartService
     public async Task AddOrUpdateAsync(ApplicationUser user, int productId, int quantity, Dictionary<string, string> variation)
     {
         variation = NormalizeVariation(variation);
-        if (quantity <= 0)
+        if (quantity is <= 0 or > MaxItemQuantity)
         {
-            _errorContainer.AddModelOnlyError("Quantity Must Be Greater Than 0");
+            _errorContainer.AddModelOnlyError($"Quantity must be between 1 and {MaxItemQuantity}.");
+            return;
+        }
+
+        var product = await _productRepository.GetByIdAsync(productId);
+        if (product == null)
+        {
+            _errorContainer.AddModelOnlyError("Product not found");
+            return;
+        }
+
+        if (!IsVariationValid(product, variation))
+        {
+            _errorContainer.AddModelOnlyError("Please select all variations");
             return;
         }
 
@@ -169,24 +184,11 @@ public class ShoppingCartService : IShoppingCartService
 
         if (existingItem != null)
         {
-            existingItem.Quantity = quantity;
+            existingItem.Quantity = Math.Min(MaxItemQuantity, existingItem.Quantity + quantity);
             _shoppingCartItemRepository.Update(existingItem);
         }
         else
         {
-            var product = await _productRepository.GetByIdAsync(productId);
-            if (product == null)
-            {
-                _errorContainer.AddModelOnlyError("Product not found");
-                return;
-            }
-
-            if (!IsVariationValid(product, variation))
-            {
-                _errorContainer.AddModelOnlyError("Please select all variations");
-                return;
-            }
-
             var productVariations = product.Variation ?? new List<ProductVariation>();
             await _shoppingCartItemRepository.AddAsync(new ShoppingCartItem
             {
@@ -207,9 +209,9 @@ public class ShoppingCartService : IShoppingCartService
 
     public async Task UpdateCartItemQuantityAsync(ApplicationUser user, int cartId, int quantity)
     {
-        if (quantity <= 0)
+        if (quantity is <= 0 or > MaxItemQuantity)
         {
-            _errorContainer.AddModelOnlyError("Quantity is unacceptable");
+            _errorContainer.AddModelOnlyError($"Quantity must be between 1 and {MaxItemQuantity}.");
             return;
         }
 
@@ -244,38 +246,73 @@ public class ShoppingCartService : IShoppingCartService
         if (cookieCart.Count == 0)
             return;
 
-        if (cookieCart.All(x => x.Quantity > 0))
+        try
         {
+            var validCookieItems = cookieCart.Where(x => x.Quantity > 0 && x.ProductId > 0).ToList();
+            if (validCookieItems.Count == 0)
+                return;
+
+            var products = await _productRepository.GetByIdsAsync(validCookieItems.Select(y => y.ProductId));
+            var productMap = products.ToDictionary(p => p.Id);
+            if (productMap.Count == 0)
+                return;
+
             var cartItemList = await _shoppingCartItemRepository.GetByUserAndProductIdsAsync(
                 user.Id,
-                cookieCart.Select(y => y.ProductId));
+                productMap.Keys);
 
             var newValues = new List<ShoppingCartItem>();
-            foreach (var cookieCartItem in cookieCart)
+
+            foreach (var cookieCartItem in validCookieItems)
             {
+                if (!productMap.TryGetValue(cookieCartItem.ProductId, out var product))
+                    continue;
+
+                var cookieVars = cookieCartItem.Variation ?? new List<CookieSelectedProductVariation>();
+                var varDict = NormalizeVariation(
+                    cookieVars
+                        .GroupBy(v => v.Id)
+                        .ToDictionary(g => g.Key, g => g.First().Value));
+
+                if (!IsVariationValid(product, varDict))
+                    continue;
+
+                var clampedQty = Math.Clamp(cookieCartItem.Quantity, 1, MaxItemQuantity);
+
                 var existing = cartItemList.FirstOrDefault(x =>
                     cookieCartItem.ProductId == x.ProductId
-                    && x.Variation
+                    && (x.Variation ?? new List<SelectedProductVariation>())
                         .Select(y => new KeyValuePair<string, string>(y.Id, y.Value))
                         .OrderBy(y => y.Key)
-                        .SequenceEqual(cookieCartItem.Variation
+                        .SequenceEqual(varDict.OrderBy(y => y.Key)))
+                    ?? newValues.FirstOrDefault(x =>
+                        cookieCartItem.ProductId == x.ProductId
+                        && x.Variation
                             .Select(y => new KeyValuePair<string, string>(y.Id, y.Value))
-                            .OrderBy(y => y.Key)));
+                            .OrderBy(y => y.Key)
+                            .SequenceEqual(varDict.OrderBy(y => y.Key)));
 
                 if (existing == null)
                 {
+                    var productVariations = product.Variation ?? new List<ProductVariation>();
                     newValues.Add(new ShoppingCartItem
                     {
                         ProductId = cookieCartItem.ProductId,
-                        Quantity = cookieCartItem.Quantity,
-                        Variation = cookieCartItem.Variation.Select(x => x.ToDomain()).ToList(),
+                        Quantity = clampedQty,
+                        Variation = varDict.Select(kv => new SelectedProductVariation
+                        {
+                            Id = kv.Key,
+                            Name = productVariations.FirstOrDefault(pv => pv.Id == kv.Key)?.Name ?? string.Empty,
+                            Value = kv.Value
+                        }).ToList(),
                         UserId = user.Id
                     });
                 }
                 else
                 {
-                    existing.Quantity = cookieCartItem.Quantity;
-                    _shoppingCartItemRepository.Update(existing);
+                    existing.Quantity = Math.Min(MaxItemQuantity, existing.Quantity + clampedQty);
+                    if (existing.Id > 0)
+                        _shoppingCartItemRepository.Update(existing);
                 }
             }
 
@@ -284,8 +321,10 @@ public class ShoppingCartService : IShoppingCartService
 
             await _unitOfWork.SaveChangesAsync();
         }
-
-        _cookieCartStorage.ClearCart();
+        finally
+        {
+            _cookieCartStorage.ClearCart();
+        }
     }
 
     public async Task<List<ShoppingCartItem>> GetListAsync(ApplicationUser user)

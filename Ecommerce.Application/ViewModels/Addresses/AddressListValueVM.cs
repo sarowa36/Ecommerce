@@ -6,6 +6,6 @@ public class AddressListValueVM
     public string Name { get; set; } = string.Empty;
     public int CityId { get; set; }
     public int DistrictId { get; set; }
-    public int Zip { get; set; }
+    public string Zip { get; set; } = string.Empty;
     public string Detail { get; set; } = string.Empty;
 }

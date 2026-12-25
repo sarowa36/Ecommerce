@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { Tabs, Tab } from 'vue3-tabs-component'
 import { VChipGroup, VChip, VRating } from 'vuetify/components'
@@ -24,6 +24,7 @@ import type {
 } from '@/types'
 
 const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 const cartStore = useCartStore()
 const loginStore = useLoginStore()
@@ -95,16 +96,35 @@ const formatDate = (iso: string | null) => {
   })
 }
 
+const sanitizedDescription = computed(() => {
+  const raw = product.value.description
+  if (!raw) return ''
+  if (typeof DOMParser === 'undefined') return raw
+  const doc = new DOMParser().parseFromString(raw, 'text/html')
+  doc.querySelectorAll('script, iframe, object, embed, link, meta').forEach((el) => el.remove())
+  doc.querySelectorAll('*').forEach((el) => {
+    Array.from(el.attributes).forEach((attr) => {
+      const name = attr.name.toLowerCase()
+      const val = attr.value.trim().toLowerCase()
+      if (name.startsWith('on') || ((name === 'href' || name === 'src') && val.startsWith('javascript:'))) {
+        el.removeAttribute(attr.name)
+      }
+    })
+  })
+  return doc.body.innerHTML
+})
+
 const loadProduct = async () => {
   const id = String(route.params.id || '')
   if (!id) return
 
   selectedVariation.value = {}
+  productCartCount.value = 1
   const res = await productService.getById(id)
   if (res.isSuccess && res.data) {
     product.value = res.data
-    const existingCartItem = cartStore.items.find((x) => x.productId === Number(res.data.id))
-    productCartCount.value = existingCartItem?.quantity ?? 1
+  } else if (res.status === 404) {
+    router.replace({ name: router_names.not_found })
   }
 }
 
@@ -393,13 +413,13 @@ watch(() => route.params.id, loadAll)
 
     <div class="row mt-4">
       <div class="col-12">
-        <Tabs>
-          <Tab name="Details">
-            <div v-if="product.description" v-html="product.description"></div>
+        <Tabs :options="{ useUrlFragment: false }">
+          <Tab id="details" name="Details">
+            <div v-if="sanitizedDescription" v-html="sanitizedDescription"></div>
             <p v-else class="text-muted">No detailed description available for this product.</p>
           </Tab>
 
-          <Tab :name="`Comments (${reviewSummary.reviewCount})`">
+          <Tab id="comments" :name="`Comments (${reviewSummary.reviewCount})`">
             <div class="mb-4">
               <div v-if="reviewSummary.canReview" class="theme_card p-3 p-md-4 mb-4">
                 <h5 class="theme_heading mb-2">Write a Review</h5>
@@ -490,7 +510,7 @@ watch(() => route.params.id, loadAll)
             </div>
           </Tab>
 
-          <Tab :name="`Questions (${questions.length})`">
+          <Tab id="questions" :name="`Questions (${questions.length})`">
             <div class="mb-4">
               <div v-if="loginStore.isLogged" class="theme_card p-3 p-md-4 mb-4">
                 <h5 class="theme_heading mb-2">Ask a Question</h5>

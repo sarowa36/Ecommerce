@@ -54,10 +54,10 @@ watch(
 
         <div class="col-lg-8" :class="{ 'd-none d-lg-block': !isMobileMenuOpen }" id="navigation">
           <div class="navigation">
-            <RouterLink class="nav_link" :to="{ name: router_names.home }">Home</RouterLink>
-            <RouterLink class="nav_link" :to="{ name: router_names.shop }">Shop</RouterLink>
-            <RouterLink class="nav_link" :to="{ name: router_names.about }">About</RouterLink>
-            <RouterLink class="nav_link" :to="{ name: router_names.contact }">Contact</RouterLink>
+            <RouterLink class="nav_link" :to="{ name: router_names.home }" @click="isMobileMenuOpen = false">Home</RouterLink>
+            <RouterLink class="nav_link" :to="{ name: router_names.shop }" @click="isMobileMenuOpen = false">Shop</RouterLink>
+            <RouterLink class="nav_link" :to="{ name: router_names.about }" @click="isMobileMenuOpen = false">About</RouterLink>
+            <RouterLink class="nav_link" :to="{ name: router_names.contact }" @click="isMobileMenuOpen = false">Contact</RouterLink>
 
             <div class="nav_link_with_dropdown nav_cart d-none d-lg-block">
               <RouterLink class="nav_link position-relative" :to="{ name: router_names.user_cart }">
@@ -98,6 +98,7 @@ watch(
                       View Cart
                     </RouterLink>
                     <RouterLink
+                      v-if="cartStore.items.length > 0"
                       :to="{ name: router_names.user_cart, query: { step: 'checkout' } }"
                       class="btn btn-primary btn-sm"
                     >
@@ -134,7 +135,7 @@ watch(
               </button>
               <div class="nav_submenu_outer">
                 <div class="nav_submenu_inner">
-                  <div class="nav_submenu_links">
+                  <div class="nav_submenu_links" @click="isMobileMenuOpen = false; isAccountMenuOpen = false">
                     <RouterLink class="nav_link" :to="{ name: router_names.user_profile }">Profile</RouterLink>
                     <RouterLink class="nav_link" :to="{ name: router_names.user_orders }">Orders</RouterLink>
                     <RouterLink class="nav_link" :to="{ name: router_names.user_savelist }">My Lists</RouterLink>

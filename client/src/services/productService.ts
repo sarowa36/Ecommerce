@@ -33,6 +33,6 @@ export const productService = {
     return axios.postForm('Admin/Product/Update', formData)
   },
   remove(id: number | string) {
-    return axios.get('Admin/Product/Delete', { params: { id } })
+    return axios.postForm('Admin/Product/Delete', { id })
   }
 }

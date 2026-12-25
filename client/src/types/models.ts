@@ -62,7 +62,7 @@ export interface AddressDto {
   name: string
   cityId: number
   districtId: number
-  zip: number
+  zip: string | number
   detail: string
 }
 
@@ -105,6 +105,7 @@ export interface OrderDto {
   cargoCode: string | null
   orderStatus: number
   createDate: string
+  deliveredDate?: string | null
   address: AddressDto | null
   targetName: string
   targetPhone: string

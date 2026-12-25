@@ -34,16 +34,17 @@ public class OrderRefundService : IOrderRefundService
     {
         var refundItems = await _orderItemRepository.GetByIdsForUserWithOrderAsync(model.Items.Keys, userId);
 
-        if (refundItems == null || refundItems.Count == 0)
+        if (refundItems == null || refundItems.Count == 0 || refundItems.Count != model.Items.Count)
         {
             _errorContainer.AddModelOnlyError("Order Items not found");
             return null;
         }
 
         var firstOrder = refundItems[0].Order;
-        if (DateTime.Now - firstOrder.CreateDate > TimeSpan.FromDays(14))
+        var referenceDate = firstOrder.DeliveredDate ?? firstOrder.CreateDate;
+        if (DateTime.Now - referenceDate > TimeSpan.FromDays(14))
         {
-            _errorContainer.AddModelOnlyError("Acceptable refund period (14 days) has passed.");
+            _errorContainer.AddModelOnlyError("Acceptable refund period (14 days from delivery) has passed.");
             return null;
         }
 
@@ -87,7 +88,15 @@ public class OrderRefundService : IOrderRefundService
 
         await _orderRefundRepository.AddAsync(refundOrder);
         _orderItemRepository.UpdateRange(refundItems);
-        await _unitOfWork.SaveChangesAsync();
+        try
+        {
+            await _unitOfWork.SaveChangesAsync();
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            _errorContainer.AddModelOnlyError("This order item was already updated by another request. Please refresh and try again.");
+            return null;
+        }
         return refundOrder;
     }
 
@@ -217,6 +226,11 @@ public class OrderRefundService : IOrderRefundService
             await _unitOfWork.SaveChangesAsync();
 
             await _unitOfWork.CommitTransactionAsync();
+        }
+        catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
+        {
+            await _unitOfWork.RollbackTransactionAsync();
+            _errorContainer.AddModelOnlyError("This refund was already processed by another request.");
         }
         catch
         {

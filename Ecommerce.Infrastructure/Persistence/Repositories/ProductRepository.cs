@@ -19,20 +19,22 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
         CancellationToken cancellationToken = default)
     {
         IQueryable<Product> query = Table;
+        var normalizedKey = sortKey?.Trim().ToLowerInvariant();
 
-        if (!string.IsNullOrWhiteSpace(sortKey))
+        query = normalizedKey switch
         {
-            query = isDesc
-                ? query.OrderByDescending(x => EF.Property<object>(x, sortKey))
-                : query.OrderBy(x => EF.Property<object>(x, sortKey));
-        }
-        else
-        {
-            query = query.OrderBy(x => x.Id);
-        }
+            "name" => isDesc ? query.OrderByDescending(x => x.Name) : query.OrderBy(x => x.Name),
+            "price" => isDesc ? query.OrderByDescending(x => x.Price) : query.OrderBy(x => x.Price),
+            "createdate" => isDesc ? query.OrderByDescending(x => x.CreateDate) : query.OrderBy(x => x.CreateDate),
+            "id" => isDesc ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Id),
+            _ => query.OrderBy(x => x.Id)
+        };
 
         var totalCount = await Table.CountAsync(cancellationToken);
-        var items = await query.Skip(skip).Take(take).ToListAsync(cancellationToken);
+        if (take > 0)
+            query = query.Skip(Math.Max(0, skip)).Take(take);
+
+        var items = await query.ToListAsync(cancellationToken);
         return (items, totalCount);
     }
 
@@ -51,15 +53,16 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
         if (categories is { Count: > 0 })
             query = query.Where(x => x.CategoryId != null && categories.Contains(x.CategoryId.Value));
 
-        if (min is > 0)
-            query = query.Where(x => min < x.Price);
+        if (min is >= 0)
+            query = query.Where(x => x.Price >= min.Value);
 
         if (max is > 0)
-            query = query.Where(x => max > x.Price);
+            query = query.Where(x => x.Price <= max.Value);
 
-        if (!string.IsNullOrEmpty(search))
+        if (!string.IsNullOrWhiteSpace(search))
         {
-            var pattern = $"%{search}%";
+            var escaped = EscapeLikePattern(search.Trim());
+            var pattern = $"%{escaped}%";
             query = query.Where(x =>
                 EF.Functions.Like(x.Name, pattern)
                 || EF.Functions.Like(x.Description, pattern)
@@ -74,17 +77,25 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
                 .ThenByDescending(x => x.CreateDate),
             ProductSortByEnum.HigherPrice => query.OrderByDescending(x => x.Price),
             ProductSortByEnum.LowerPrice => query.OrderBy(x => x.Price),
-            _ => query
+            _ => query.OrderByDescending(x => x.CreateDate)
         };
 
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Max(1, pageSize);
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        var items = await query.Skip((safePage - 1) * safePageSize).Take(safePageSize).ToListAsync(cancellationToken);
         return (items, totalCount);
     }
 
     public Task<List<Product>> GetByIdsAsync(IEnumerable<int> ids, CancellationToken cancellationToken = default)
     {
-        var idList = ids.ToList();
+        var idList = ids.Distinct().ToList();
         return Table.Where(x => idList.Contains(x.Id)).ToListAsync(cancellationToken);
     }
+
+    private static string EscapeLikePattern(string input) =>
+        input
+            .Replace("[", "[[]", StringComparison.Ordinal)
+            .Replace("%", "[%]", StringComparison.Ordinal)
+            .Replace("_", "[_]", StringComparison.Ordinal);
 }

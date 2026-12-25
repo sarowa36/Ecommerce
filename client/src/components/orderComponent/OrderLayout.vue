@@ -8,16 +8,17 @@ import {OrderItemComponent,OrderItemStatus} from "@/components/orderItemComponen
 defineProps({
     modelValue: {
         type: OrderValue,
-        req: true
+        required: true
     }
 })
+defineEmits(['update:modelValue'])
 </script>
 <template>
     <div :class="{ 'order_outer': true, 'active': show }">
         <div class="order_mini" @click="toggleOrder()">
             <div class="order_mini_images">
-                <img v-for="imagelink in value.orderItems.map(x => x.productImage)" v-bind:key="imagelink" :src="imagelink"
-                    alt="">
+                <img v-for="(item, idx) in value.orderItems" :key="item.id ?? idx" :src="item.productImage"
+                    :alt="item.productName">
             </div>
             <div class="order_mini_meta">
                 <span>Order number: <strong class="text_theme">{{ value.id }}</strong></span>
@@ -47,10 +48,10 @@ defineProps({
                                 <FontAwesomeIcon icon="check-circle" class="text_theme" />
                                 <div class="order_delivery_meta">
                                     <h6>{{ OrderStatusDescriber(value.orderStatus) }}</h6>
-                                    <span class="text-success" v-if="value.orderStatus == OrderStatus.Delivered">Delivered
+                                    <span class="text-success" v-if="value.orderStatus == OrderStatus.Delivered && value.deliveredDate">Delivered
                                         on:
                                         <strong>{{
-                                            value.createDate.toLocaleString()
+                                            dateToDateTimeString(value.deliveredDate)
                                         }}</strong></span>
                                 </div>
                             </div>

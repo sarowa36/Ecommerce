@@ -6,7 +6,7 @@ export const orderService = {
     return axios.get<PagedList<OrderDto>>('User/Order/GetList', { params: { index } })
   },
   cancelUserOrder(orderId: number) {
-    return axios.get('User/Order/Cancel', { params: { orderId } })
+    return axios.postForm('User/Order/Cancel', { orderId })
   },
   getAdminOrders(orderStatus: number | null, index: number) {
     return axios.get<PagedList<OrderDto>>('Admin/Order/GetList', { params: { orderStatus, index } })

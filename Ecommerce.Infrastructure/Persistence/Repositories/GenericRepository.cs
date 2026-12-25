@@ -1,4 +1,5 @@
 using Ecommerce.Application.Abstractions.Persistence;
+using Ecommerce.Domain.Common;
 using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 
@@ -16,7 +17,11 @@ public class GenericRepository<T> : IRepository<T> where T : class
 
     public virtual async Task<T?> GetByIdAsync(object id, CancellationToken cancellationToken = default)
     {
-        return await Table.FindAsync(new[] { id }, cancellationToken);
+        var entity = await Table.FindAsync(new[] { id }, cancellationToken);
+        if (entity is ISoftDeletable { IsDeleted: true })
+            return null;
+
+        return entity;
     }
 
     public virtual Task<T?> FirstOrDefaultAsync(Expression<Func<T, bool>> predicate, CancellationToken cancellationToken = default)

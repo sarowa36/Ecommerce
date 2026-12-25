@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Ecommerce.Controllers;
 
+[NonController]
 public class EmailController : Controller
 {
     private readonly IOrderService _orderService;

@@ -9,21 +9,27 @@ namespace Ecommerce.Application.Services;
 public class UserAddressService : IUserAddressService
 {
     private readonly IUserAddressRepository _userAddressRepository;
+    private readonly ICitiesAndDistrictsProvider _citiesAndDistrictsProvider;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IServiceErrorContainer _errorContainer;
 
     public UserAddressService(
         IUserAddressRepository userAddressRepository,
+        ICitiesAndDistrictsProvider citiesAndDistrictsProvider,
         IUnitOfWork unitOfWork,
         IServiceErrorContainer errorContainer)
     {
         _userAddressRepository = userAddressRepository;
+        _citiesAndDistrictsProvider = citiesAndDistrictsProvider;
         _unitOfWork = unitOfWork;
         _errorContainer = errorContainer;
     }
 
     public async Task CreateAddressAsync(UserAddress userAddress)
     {
+        if (!ValidateCityAndDistrict(userAddress.CityId, userAddress.DistrictId))
+            return;
+
         if (await _userAddressRepository.AnyAsync(x => x.Name == userAddress.Name && x.UserId == userAddress.UserId))
         {
             _errorContainer.AddModelOnlyError("Address Name already using");
@@ -36,13 +42,32 @@ public class UserAddressService : IUserAddressService
 
     public async Task UpdateAddressAsync(UserAddress userAddress)
     {
-        if (await _userAddressRepository.AnyAsync(x => x.Name == userAddress.Name && x.UserId == userAddress.UserId && x.Id != userAddress.Id))
+        if (!ValidateCityAndDistrict(userAddress.CityId, userAddress.DistrictId))
+            return;
+
+        var existing = await _userAddressRepository.FirstOrDefaultAsync(
+            x => x.Id == userAddress.Id && x.UserId == userAddress.UserId);
+
+        if (existing == null)
+        {
+            _errorContainer.AddModelOnlyError("Address not found");
+            return;
+        }
+
+        if (await _userAddressRepository.AnyAsync(
+                x => x.Name == userAddress.Name && x.UserId == userAddress.UserId && x.Id != userAddress.Id))
         {
             _errorContainer.AddModelOnlyError("Address Name already using");
             return;
         }
 
-        _userAddressRepository.Update(userAddress);
+        existing.Name = userAddress.Name;
+        existing.CityId = userAddress.CityId;
+        existing.DistrictId = userAddress.DistrictId;
+        existing.Zip = userAddress.Zip;
+        existing.Detail = userAddress.Detail;
+
+        _userAddressRepository.Update(existing);
         await _unitOfWork.SaveChangesAsync();
     }
 
@@ -71,5 +96,23 @@ public class UserAddressService : IUserAddressService
             _errorContainer.AddModelOnlyError("Address not found");
 
         return address;
+    }
+
+    private bool ValidateCityAndDistrict(int cityId, int districtId)
+    {
+        var city = _citiesAndDistrictsProvider.GetCity(cityId);
+        if (city == null)
+        {
+            _errorContainer.AddError("cityId", "Selected city is invalid.");
+            return false;
+        }
+
+        if (city.Districts == null || !city.Districts.Any(d => d.Id == districtId))
+        {
+            _errorContainer.AddError("districtId", "Selected district does not belong to the selected city.");
+            return false;
+        }
+
+        return true;
     }
 }

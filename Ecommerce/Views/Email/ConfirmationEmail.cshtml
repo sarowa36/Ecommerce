@@ -1,6 +1,11 @@
-@using System.Net;
-@using Ecommerce.Extensions;
+@using System.Text
+@using Ecommerce.Extensions
+@using Microsoft.AspNetCore.WebUtilities
 @{
     ViewData["Title"] = "Üyelik onaylama";
+    var rawUserId = ViewData["userId"]?.ToString() ?? "";
+    var rawToken = ViewData["token"]?.ToString() ?? "";
+    var encodedUserId = Uri.EscapeDataString(rawUserId);
+    var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(rawToken));
 }
-<span class="description">Merhabalar, üyeliğinizi onaylamak için <a href="@(Context.GetOriginUrl()+"/EmailConfirm/"+WebUtility.UrlEncode(ViewData["userId"]?.ToString() ?? "")+"/"+WebUtility.UrlEncode(ViewData["token"]?.ToString() ?? ""))">bu linke tıklayınız</a></span>
+<span class="description">Merhabalar, üyeliğinizi onaylamak için <a href="@($"{Context.GetOriginUrl()}/EmailConfirm/{encodedUserId}/{encodedToken}")">bu linke tıklayınız</a></span>

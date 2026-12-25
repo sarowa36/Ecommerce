@@ -42,8 +42,12 @@
         </tr>
         @foreach (var item in Model.OrderItems)
         {
+            var isExternalImage = !string.IsNullOrWhiteSpace(item.ProductImage)
+                && (item.ProductImage.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                    || item.ProductImage.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+            var imgSrc = isExternalImage ? item.ProductImage : $"cid:product_{item.ProductId}";
             <tr>
-                <td><img src="cid:product_@item.ProductId" class="order_item_image" /></td>
+                <td><img src="@imgSrc" class="order_item_image" /></td>
                 <td><a href="@Context.GetOriginUrl()/Product/@item.ProductId">@item.ProductName</a></td>
                 <td>
                     <div class="order_item_variation">

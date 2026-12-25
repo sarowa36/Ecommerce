@@ -1,5 +1,5 @@
+using Ecommerce.Application.ViewModels.Addresses;
 using Ecommerce.Application.ViewModels.Common;
-using Ecommerce.Domain.Entities;
 using Ecommerce.Domain.Enums;
 
 namespace Ecommerce.Application.ViewModels.Orders;
@@ -14,7 +14,8 @@ public class UserOrderVM
     public string? CargoCode { get; set; }
     public OrderStatus OrderStatus { get; set; }
     public DateTime CreateDate { get; set; }
-    public UserAddress? Address { get; set; }
+    public DateTime? DeliveredDate { get; set; }
+    public AddressListValueVM? Address { get; set; }
     public string TargetName { get; set; } = string.Empty;
     public string TargetPhone { get; set; } = string.Empty;
 }

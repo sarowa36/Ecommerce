@@ -7,7 +7,7 @@ const modelValue = defineModel({ type: RecursiveItemValue,required:true });
 
     <li class="with-alt-menu" v-if="modelValue.childrens!=null && modelValue.childrens.length>0">
         <RouterLink :to="modelValue.link">{{ modelValue.name }}</RouterLink>
-        <button class="alt-menu-opener" @click="modelValue.showChildrens=!modelValue.showChildrens">
+        <button type="button" class="alt-menu-opener btn btn-sm p-0" @click="modelValue.showChildrens=!modelValue.showChildrens">
             <FontAwesomeIcon icon="chevron-down" :class="{'rotate-180':modelValue.showChildrens}" />
         </button>
         <ul v-if="modelValue.showChildrens">

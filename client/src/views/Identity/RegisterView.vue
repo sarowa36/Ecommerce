@@ -16,9 +16,9 @@
         <template v-if="registerIsSuccess">
             <div class="font_roboto_mono">Registration successful! Please check your email and click the confirmation link to activate your account.</div>
         </template>
-        <template v-else>
+        <form v-else class="row justify-content-center w-100 g-2 m-0" @submit.prevent="sendRequest">
             <h4 class="col-12 text-center font_roboto_mono text_theme">Register</h4>
-            <span class="col-12 text-danger white-space-pre-line text-center">{{ errors.modelOnly }}</span>
+            <span v-if="errors.modelOnly" class="col-12 text-danger white-space-pre-line text-center">{{ errors.modelOnly }}</span>
             <div class="col-12">
                 <TextBox placeholder="Name" v-model="model.name" :errorMessage="errors.name" />
             </div>
@@ -40,7 +40,7 @@
                     :errorMessage="errors.passwordConfirm" />
             </div>
             <div class="col-md-7 p-2">
-                <button class="btn btn-outline-primary p-3 w-100" @click="sendRequest" :disabled="uiStore.isLoading">
+                <button type="submit" class="btn btn-outline-primary p-3 w-100" :disabled="uiStore.isLoading">
                     <template v-if="uiStore.isLoading">
                         <VProgressCircular indeterminate size="22" />
                     </template>
@@ -51,7 +51,7 @@
                     Do You Have Account Already?
                 </RouterLink>
             </div>
-        </template>
+        </form>
     </identity-page-layout>
 </template>
 <script>

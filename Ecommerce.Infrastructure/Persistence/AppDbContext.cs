@@ -4,6 +4,7 @@ using Ecommerce.Domain.ValueObjects;
 using Ecommerce.Infrastructure.Persistence.Extensions;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Newtonsoft.Json;
 
 namespace Ecommerce.Infrastructure.Persistence;
@@ -14,32 +15,71 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
     }
 
+    private static ValueComparer<List<T>> CreateJsonListComparer<T>() =>
+        new(
+            (a, b) => JsonConvert.SerializeObject(a) == JsonConvert.SerializeObject(b),
+            c => JsonConvert.SerializeObject(c).GetHashCode(),
+            c => c == null
+                ? new List<T>()
+                : JsonConvert.DeserializeObject<List<T>>(JsonConvert.SerializeObject(c)) ?? new List<T>());
+
+    private static ValueComparer<List<T>?> CreateNullableJsonListComparer<T>() =>
+        new(
+            (a, b) => JsonConvert.SerializeObject(a) == JsonConvert.SerializeObject(b),
+            c => JsonConvert.SerializeObject(c).GetHashCode(),
+            c => c == null
+                ? null
+                : JsonConvert.DeserializeObject<List<T>>(JsonConvert.SerializeObject(c)));
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyGlobalDefaultSqlValue<ICreateDate, DateTime>(x => x.CreateDate, "getdate()");
         modelBuilder.ApplyGlobalFilters<ISoftDeletable>(x => !x.IsDeleted);
 
         modelBuilder.Entity<Product>()
+            .Property(x => x.Price)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<Product>()
             .Property(x => x.Images)
             .HasConversion(
                 x => JsonConvert.SerializeObject(x),
-                x => JsonConvert.DeserializeObject<List<string>>(x) ?? new List<string>());
+                x => JsonConvert.DeserializeObject<List<string>>(x) ?? new List<string>(),
+                CreateJsonListComparer<string>());
 
         modelBuilder.Entity<Product>()
             .Property(x => x.Variation)
             .HasConversion(
                 x => JsonConvert.SerializeObject(x),
-                x => JsonConvert.DeserializeObject<List<ProductVariation>>(x));
+                x => JsonConvert.DeserializeObject<List<ProductVariation>>(x),
+                CreateNullableJsonListComparer<ProductVariation>());
 
         modelBuilder.Entity<ShoppingCartItem>()
             .Property(x => x.Variation)
             .HasConversion(
                 x => JsonConvert.SerializeObject(x),
-                x => JsonConvert.DeserializeObject<List<SelectedProductVariation>>(x) ?? new List<SelectedProductVariation>());
+                x => JsonConvert.DeserializeObject<List<SelectedProductVariation>>(x) ?? new List<SelectedProductVariation>(),
+                CreateJsonListComparer<SelectedProductVariation>());
+
+        modelBuilder.Entity<UserAddress>()
+            .Property(x => x.Zip)
+            .HasMaxLength(10);
+
+        modelBuilder.Entity<Order>()
+            .Property(x => x.TotalPrice)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<Order>()
+            .Property(x => x.PaidPrice)
+            .HasPrecision(18, 2);
 
         modelBuilder.Entity<Order>()
             .Property(x => x.PaymentResult)
             .HasColumnName("PaymentResult");
+
+        modelBuilder.Entity<OrderRefund>()
+            .Property(x => x.TotalRefundAmount)
+            .HasPrecision(18, 2);
 
         modelBuilder.Entity<OrderRefund>()
             .Property(x => x.RefundResult)
@@ -49,7 +89,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .Property(x => x.WebhookRequests)
             .HasConversion(
                 x => JsonConvert.SerializeObject(x),
-                x => JsonConvert.DeserializeObject<List<object>>(x) ?? new List<object>());
+                x => JsonConvert.DeserializeObject<List<object>>(x) ?? new List<object>(),
+                CreateJsonListComparer<object>());
 
         modelBuilder.Entity<Order>()
             .Property(x => x.Address)
@@ -69,13 +110,23 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 x => string.IsNullOrEmpty(x) ? null : JsonConvert.DeserializeObject<UserAddress>(x));
 
         modelBuilder.Entity<OrderItem>()
+            .Property(x => x.Price)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<OrderItem>()
             .Property(x => x.Variation)
             .HasConversion(
                 x => JsonConvert.SerializeObject(x),
-                x => JsonConvert.DeserializeObject<List<SelectedProductVariation>>(x) ?? new List<SelectedProductVariation>());
+                x => JsonConvert.DeserializeObject<List<SelectedProductVariation>>(x) ?? new List<SelectedProductVariation>(),
+                CreateJsonListComparer<SelectedProductVariation>());
 
         modelBuilder.Entity<OrderRefundM2MOrderItem>()
             .HasKey(x => new { x.OrderItemId, x.OrderRefundId });
+
+        modelBuilder.Entity<ProductReview>()
+            .HasIndex(x => new { x.ProductId, x.UserId })
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
 
         modelBuilder.Entity<ProductReview>()
             .HasOne(x => x.User)

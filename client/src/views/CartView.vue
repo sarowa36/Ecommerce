@@ -78,7 +78,7 @@ const loadAddresses = async () => {
 watch(
   () => route.query.step,
   (step) => {
-    if (step === 'checkout') currentStep.value = 2
+    currentStep.value = step === 'checkout' ? 2 : 1
   }
 )
 
@@ -94,7 +94,7 @@ onMounted(async () => {
 <template>
   <div class="theme_bg_3 mb-5">
     <div class="container-lg py-3 py-md-5 cart_stepper_wrapper">
-      <v-stepper v-model="currentStep" :items="['Items', 'Address & Payment']" elevation="0" class="theme_border">
+      <v-stepper v-model="currentStep" :items="['Items', 'Address & Payment']" editable elevation="0" class="theme_border">
         <template v-slot:item.1>
           <div class="row py-2 py-md-4">
             <div class="col-xl-8">
@@ -211,6 +211,11 @@ onMounted(async () => {
             </div>
 
             <div v-else class="row g-3">
+              <div v-if="route.query.paymentError === '1'" class="col-12">
+                <div class="theme_notice_danger">
+                  Payment could not be completed. Your cart items are still saved — please check your card details and try again.
+                </div>
+              </div>
               <div v-if="errors.modelOnly" class="col-12 text-danger text-center">
                 {{ errors.modelOnly }}
               </div>
@@ -243,7 +248,14 @@ onMounted(async () => {
                   :error-messages="errors.selectedAddressId"
                 />
               </div>
-              <div class="col-12 text-sm-end">
+              <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="btn btn-outline-primary px-4"
+                  @click="currentStep = 1"
+                >
+                  <FontAwesomeIcon icon="arrow-left" class="me-2" />Back to Cart
+                </button>
                 <button
                   type="button"
                   class="btn btn-primary px-5 w-100 w-sm-auto pay_submit_btn"

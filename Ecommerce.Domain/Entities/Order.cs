@@ -22,4 +22,5 @@ public class Order : IIntIdentity, ICreateDate
     public string TargetPhone { get; set; } = string.Empty;
     public OrderStatus OrderStatus { get; set; } = OrderStatus.PaymentFail;
     public DateTime CreateDate { get; set; }
+    public DateTime? DeliveredDate { get; set; }
 }

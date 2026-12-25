@@ -35,6 +35,8 @@ public class CategoryService : ICategoryService
     public async Task<List<Category>> GetAllWithParentNameAsync(int? id = null, bool justChild = false)
     {
         var allCategories = await _categoryRepository.GetAllWithChildrenSortedAsync(asNoTracking: true);
+        foreach (var cat in allCategories)
+            cat.Childrens = cat.Childrens.OrderBy(y => y.SortIndex).ToList();
 
         if (id is > 0)
         {
@@ -44,6 +46,9 @@ public class CategoryService : ICategoryService
                 .FindRecursiveValueAndRemoveFromList(id.Value)
                 .RecursiveListToDefaultListParentToChild();
         }
+
+        // Snapshot raw names BEFORE formatting so ancestors are never exponentially duplicated.
+        var originalNames = allCategories.ToDictionary(x => x.Id, x => x.Name);
 
         var categories = justChild
             ? allCategories.Where(x => x.Childrens.Count == 0).ToList()
@@ -55,7 +60,7 @@ public class CategoryService : ICategoryService
             {
                 var parentNames = RecursiveHelpers
                     .RecursiveListToDefaultListChildToParent(item.Id, allCategories)
-                    .Select(x => x.Name)
+                    .Select(x => originalNames.TryGetValue(x.Id, out var rawName) ? rawName : x.Name)
                     .ToList();
 
                 if (parentNames.Count > 4)
@@ -90,24 +95,68 @@ public class CategoryService : ICategoryService
 
     public async Task CreateAsync(Category category)
     {
+        category.Name = category.Name.Trim();
+        if (category.ParentId.HasValue)
+        {
+            if (!await _categoryRepository.AnyAsync(x => x.Id == category.ParentId.Value))
+            {
+                _errorContainer.AddError("parentId", "Parent category not found.");
+                return;
+            }
+        }
+
         await _categoryRepository.AddAsync(category);
         await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task UpdateAsync(Category category)
     {
+        category.Name = category.Name.Trim();
+
+        if (category.ParentId.HasValue)
+        {
+            if (category.ParentId.Value == category.Id)
+            {
+                _errorContainer.AddError("parentId", "A category cannot be its own parent.");
+                return;
+            }
+
+            var allCategories = await _categoryRepository.GetAllWithChildrenSortedAsync(asNoTracking: true);
+            if (allCategories.All(x => x.Id != category.ParentId.Value))
+            {
+                _errorContainer.AddError("parentId", "Parent category not found.");
+                return;
+            }
+
+            var ancestorsOfNewParent = RecursiveHelpers.RecursiveListToDefaultListChildToParent(category.ParentId.Value, allCategories);
+            if (ancestorsOfNewParent.Any(x => x.Id == category.Id))
+            {
+                _errorContainer.AddError("parentId", "Cannot assign a subcategory as the parent of its own ancestor.");
+                return;
+            }
+        }
+
         _categoryRepository.Update(category);
         await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task UpdateSortIndexAsync(Dictionary<int, int> sortIndex)
     {
+        if (sortIndex == null || sortIndex.Count == 0)
+            return;
+
         await _categoryRepository.UpdateSortIndexAsync(sortIndex);
         await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task DeleteAsync(int id)
     {
+        if (await _categoryRepository.AnyAsync(x => x.ParentId == id))
+        {
+            _errorContainer.AddModelOnlyError("Please delete or move subcategories before deleting this category.");
+            return;
+        }
+
         var removed = await _categoryRepository.RemoveByIdAsync(id);
         if (!removed)
         {

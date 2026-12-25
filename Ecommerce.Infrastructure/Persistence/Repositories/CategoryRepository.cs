@@ -14,7 +14,7 @@ public class CategoryRepository : GenericRepository<Category>, ICategoryReposito
     {
         IQueryable<Category> query = Table.Include(x => x.Childrens).OrderBy(x => x.SortIndex);
         if (asNoTracking)
-            query = query.AsNoTracking();
+            query = query.AsNoTrackingWithIdentityResolution();
 
         return query.ToListAsync(cancellationToken);
     }

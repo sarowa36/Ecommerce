@@ -45,7 +45,7 @@ public class ProductController : Controller
         }
     }
 
-    public async Task<IActionResult> GetList(int page, int itemsPerPage, string? sortKey, string? sortOrder)
+    public async Task<IActionResult> GetList(int page = 1, int itemsPerPage = 10, string? sortKey = null, string? sortOrder = null)
     {
         var (values, totalCount) = await _productService.GetAdminListAsync(page, itemsPerPage, sortKey, sortOrder);
         return Ok(new { values, totalCount });
@@ -53,7 +53,8 @@ public class ProductController : Controller
 
     public async Task<IActionResult> Update(int id)
     {
-        return Ok(await _productService.GetForUpdateAsync(id));
+        var product = await _productService.GetForUpdateAsync(id);
+        return product != null ? Ok(product) : NotFound();
     }
 
     [HttpPost]
@@ -73,6 +74,7 @@ public class ProductController : Controller
         }
     }
 
+    [HttpPost]
     public async Task<IActionResult> Delete(int id)
     {
         await _errorContainer.ExecuteAsync(() => _productService.DeleteAsync(id));

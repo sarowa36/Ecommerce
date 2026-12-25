@@ -10,4 +10,5 @@ public interface IPaymentService
     Task<PaymentOperationResult> RefundOrderAsync(OrderRefund orderRefund);
     Task<PaymentOperationResult> RefundOrderAsync(Order order);
     Task<PaymentOperationResult> CancelOrderAsync(Order order, string description = "");
+    Task<PaymentOperationResult> CancelOrRefundOrderAsync(Order order, string description = "");
 }

@@ -1,7 +1,7 @@
 <script setup>
 import { OrderItemStatus, OrderItemStatusDescriber,OrderItemArray } from '.';
 import { router_names } from '@/router';
-const modelValue=defineModel({type:OrderItemArray});
+const modelValue = defineModel({ type: Array, default: () => [] });
 </script>
 <template>
     <div class="order_products">
@@ -18,7 +18,7 @@ const modelValue=defineModel({type:OrderItemArray});
                 </RouterLink>
                 <div class="text-success">{{ order_product.price }}$ x {{ order_product.quantity }} piece </div>
                 <div class="order_variation" v-for="varia in order_product.variation" :key="varia.id">{{ varia.name }}: {{ varia.value }}</div>
-                <div class="text-danger" v-if="order_product.orderItemStatus != OrderItemStatus.NotOnRefundProccess">{{
+                <div class="text-danger" v-if="order_product.orderItemStatus != null && order_product.orderItemStatus !== OrderItemStatus.NotOnRefundProccess">{{
                     OrderItemStatusDescriber(order_product.orderItemStatus) }}</div>
             </div>
         </div>  

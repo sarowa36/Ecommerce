@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 
 interface ResponsiveConfig {
@@ -54,6 +54,12 @@ const activeConfig = computed<ResponsiveConfig>(() => {
 const visibleItems = computed(() => Math.max(1, activeConfig.value.items ?? props.items))
 const showNav = computed(() => (activeConfig.value.nav ?? props.nav) && totalPages.value > 1)
 const totalPages = computed(() => Math.max(1, Math.ceil(totalSlides.value / visibleItems.value)))
+
+watch(totalPages, (tp) => {
+  if (currentPage.value >= tp) {
+    scrollToPage(Math.max(0, tp - 1))
+  }
+})
 
 const updateSlideCount = () => {
   if (!trackRef.value) return

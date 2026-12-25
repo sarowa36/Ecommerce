@@ -23,9 +23,13 @@ export const categoryService = {
     return axios.postForm('Admin/Category/Update', payload)
   },
   updateSortIndex(sortIndex: Record<number, number>) {
-    return axios.postForm('Admin/Category/UpdateSortIndex', sortIndex)
+    const formData = new FormData()
+    Object.entries(sortIndex).forEach(([id, idx]) => {
+      formData.append(`sortIndex[${id}]`, String(idx))
+    })
+    return axios.postForm('Admin/Category/UpdateSortIndex', formData)
   },
   remove(id: number) {
-    return axios.get('Admin/Category/Delete', { params: { id } })
+    return axios.postForm('Admin/Category/Delete', { id })
   }
 }

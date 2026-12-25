@@ -1,143 +1,143 @@
-<script setup>
-import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
-import { OrderValue, OrderLayout,OrderStatus } from ".";
-import { VDialog, VCard, VBtn, VCardText, VCardActions, VSpacer } from "vuetify/components";
-import { useUiStore } from "@/stores/uiStore";
-import axios from "axios";
-import TextBox from "../TextBox.vue";
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import { VDialog, VCard, VBtn, VCardText, VCardActions, VSpacer } from 'vuetify/components'
+import { useToast } from 'vue-toastification'
+import { OrderValue, OrderLayout, OrderStatus } from '.'
+import TextBox from '../TextBox.vue'
+import { orderService } from '@/services'
+import { useUiStore } from '@/stores/uiStore'
+import type { ApiErrorMap } from '@/types'
 
-const uiStore = useUiStore();
-defineProps({
-    modelValue: {
-        type: OrderValue,
-        req: true
-    }
+const props = defineProps<{
+  modelValue: OrderValue
+}>()
+
+const emit = defineEmits<{
+  'update:modelValue': [value: OrderValue]
+}>()
+
+const toast = useToast()
+const uiStore = useUiStore()
+
+const cargoCode = ref('')
+const errors = ref<ApiErrorMap>({})
+const showCancelDialog = ref(false)
+
+const value = computed({
+  get: () => props.modelValue,
+  set: (val) => emit('update:modelValue', val)
 })
-</script>
-<template>
-    <OrderLayout v-model="value">
-        <template #actionButtons v-if="value.orderStatus == OrderStatus.WaitingApprove">
-            <button type="button" class="btn btn-primary btn-sm" @click="acceptOrder" :disabled="uiStore.isLoading">
-                <FontAwesomeIcon icon="check" class="me-1" /> Accept
-            </button>
-            <button type="button" class="btn btn-outline-danger btn-sm" @click="ignoreOrder" :disabled="uiStore.isLoading">
-                <FontAwesomeIcon icon="ban" class="me-1" /> Ignore
-            </button>
-        </template>
-        <template #actionButtons v-else-if="value.orderStatus == OrderStatus.ApprovedAndPreparing">
-            <TextBox placeholder="Enter Cargo Code" v-model="cargoCode" :errorMessage="errors.cargoCode" />
-            <button type="button" class="btn btn-primary btn-sm" @click="sendToCargo" :disabled="uiStore.isLoading">
-                <FontAwesomeIcon icon="truck" class="me-1" /> Send to Cargo
-            </button>
-            <button type="button" class="btn btn-outline-danger btn-sm" @click="ignoreOrder" :disabled="uiStore.isLoading">
-                <FontAwesomeIcon icon="ban" class="me-1" /> Cancel
-            </button>
-        </template>
-        <template #actionButtons v-else-if="value.orderStatus == OrderStatus.OnCargo">
-            <button type="button" class="btn btn-primary btn-sm" @click="deliverOrder" :disabled="uiStore.isLoading">
-                <FontAwesomeIcon icon="check" class="me-1" /> Set Delivered
-            </button>
-            <button type="button" class="btn btn-outline-danger btn-sm" @click="ignoreOrder" :disabled="uiStore.isLoading">
-                <FontAwesomeIcon icon="ban" class="me-1" /> Cancel
-            </button>
-        </template>
-    </OrderLayout>
 
-    <v-dialog :modelValue="showRefundDialog" max-width="500" width="95%" @update:modelValue="(val) => showRefundDialog = val">
-        <v-card title="Refund">
-            <v-card-text>
-                Are you sure for Refund?
-            </v-card-text>
+const acceptOrder = async () => {
+  errors.value = {}
+  const response = await orderService.acceptOrder(value.value.id)
+  if (response.isSuccess && response.data) {
+    value.value = new OrderValue(response.data as any)
+    toast.success('Order accepted.')
+  } else {
+    errors.value = (response.data as any) || {}
+  }
+}
 
-            <v-card-actions>
-                <v-spacer></v-spacer>
+const confirmIgnoreOrder = async () => {
+  errors.value = {}
+  const response = await orderService.ignoreOrder(value.value.id)
+  if (response.isSuccess && response.data) {
+    value.value = new OrderValue(response.data as any)
+    showCancelDialog.value = false
+    toast.success('Order cancelled and payment refunded.')
+  } else {
+    errors.value = (response.data as any) || {}
+  }
+}
 
-                <v-btn text="Cancel" @click="() => showRefundDialog = false"></v-btn>
-                <v-btn text="Refund" color="error" @click="refundOrder"></v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
-    <v-dialog :modelValue="showCancelDialog" max-width="500" width="95%" @update:modelValue="(val) => showCancelDialog = val">
-        <v-card title="Cancel">
-            <v-card-text>
-                Are you sure for Cancel?
-            </v-card-text>
-            <v-card-actions>
-                <v-spacer></v-spacer>
-                <v-btn text="Cancel" @click="() => showCancelDialog = false"></v-btn>
-                <v-btn text="Yes" color="error" @click="cancelOrder"></v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
-</template>
-<script>
-export default {
-    data() {
-        return {
-            show: false,
-            cargoCode: "",
-            errors: {},
-            showRefundDialog: false,
-            showCancelDialog: false
-        }
-    },
-    methods: {
-        toggleOrder() {
-            this.show = !this.show;
-        },
-        async acceptOrder() {
-            var response = await axios.postForm("Admin/Order/Accept", { id: this.value.id })
-            if (response.isSuccess) {
-                this.value = new OrderValue(response.data);
-            }
-            else {
-                this.errors = response.data;
-            }
-        },
-        async ignoreOrder() {
-            var response = await axios.postForm("Admin/Order/Ignore", { id: this.value.id })
-            if (response.isSuccess) {
-                this.value = new OrderValue(response.data);
-            }
-            else {
-                this.errors = response.data;
-            }
-        },
-        async sendToCargo() {
-            var response = await axios.postForm("Admin/Order/SendToCargo", { id: this.value.id, cargoCode: this.cargoCode })
-            if (response.isSuccess) {
-                this.value = new OrderValue(response.data);
-            }
-            else {
-                this.errors = response.data;
-            }
-        },
-        async deliverOrder() {
-            var response = await axios.postForm("Admin/Order/Delivered", { id: this.value.id })
-            if (response.isSuccess) {
-                this.value = new OrderValue(response.data);
-            }
-            else {
-                this.errors = response.data;
-            }
-        },
-    },
-    computed: {
-        value: {
-            get() {
-                return this.modelValue;
-            },
-            set(val) {
-                this.$emit("update:modelValue", val);
-            }
-        }
-    }
+const sendToCargo = async () => {
+  errors.value = {}
+  const response = await orderService.sendToCargo(value.value.id, cargoCode.value)
+  if (response.isSuccess && response.data) {
+    value.value = new OrderValue(response.data as any)
+    toast.success('Cargo code saved and order marked as shipped.')
+  } else {
+    errors.value = (response.data as any) || {}
+  }
+}
+
+const deliverOrder = async () => {
+  errors.value = {}
+  const response = await orderService.deliverOrder(value.value.id)
+  if (response.isSuccess && response.data) {
+    value.value = new OrderValue(response.data as any)
+    toast.success('Order marked as delivered.')
+  } else {
+    errors.value = (response.data as any) || {}
+  }
 }
 </script>
+
+<template>
+  <OrderLayout v-model="value">
+    <template v-if="value.orderStatus == OrderStatus.WaitingApprove" #actionButtons>
+      <button type="button" class="btn btn-primary btn-sm" :disabled="uiStore.isLoading" @click="acceptOrder">
+        <FontAwesomeIcon icon="check" class="me-1" /> Accept
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-danger btn-sm"
+        :disabled="uiStore.isLoading"
+        @click="showCancelDialog = true"
+      >
+        <FontAwesomeIcon icon="ban" class="me-1" /> Ignore & Refund
+      </button>
+    </template>
+
+    <template v-else-if="value.orderStatus == OrderStatus.ApprovedAndPreparing" #actionButtons>
+      <TextBox v-model="cargoCode" placeholder="Enter Cargo Code" :errorMessage="errors.cargoCode" />
+      <button type="button" class="btn btn-primary btn-sm" :disabled="uiStore.isLoading" @click="sendToCargo">
+        <FontAwesomeIcon icon="truck" class="me-1" /> Send to Cargo
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-danger btn-sm"
+        :disabled="uiStore.isLoading"
+        @click="showCancelDialog = true"
+      >
+        <FontAwesomeIcon icon="ban" class="me-1" /> Cancel & Refund
+      </button>
+    </template>
+
+    <template v-else-if="value.orderStatus == OrderStatus.OnCargo" #actionButtons>
+      <button type="button" class="btn btn-primary btn-sm" :disabled="uiStore.isLoading" @click="deliverOrder">
+        <FontAwesomeIcon icon="check" class="me-1" /> Set Delivered
+      </button>
+    </template>
+  </OrderLayout>
+
+  <v-dialog v-model="showCancelDialog" max-width="480" width="95%">
+    <v-card title="Cancel & Refund Order">
+      <v-card-text>
+        <div v-if="errors.modelOnly" class="theme_notice_danger small mb-2">{{ errors.modelOnly }}</div>
+        Are you sure you want to cancel order <strong>#{{ value.id }}</strong> and refund the customer's payment?
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn text="Close" @click="showCancelDialog = false" />
+        <v-btn
+          text="Confirm Cancel & Refund"
+          color="error"
+          :loading="uiStore.isLoading"
+          :disabled="uiStore.isLoading"
+          @click="confirmIgnoreOrder"
+        />
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+</template>
+
 <style scoped>
-@media (max-width:992px) {
-    .btn {
-        width: 100%;
-    }
+@media (max-width: 992px) {
+  .btn {
+    width: 100%;
+  }
 }
 </style>

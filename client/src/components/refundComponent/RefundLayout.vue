@@ -9,8 +9,8 @@ import { OrderItemComponent } from "../orderItemComponent/";
     <div :class="{ 'order_outer': true, 'active': show }">
         <div class="order_mini" @click="toggleOrder()">
             <div class="order_mini_images">
-                <img v-for="imagelink in value.refundItems.map(x => x.productImage)" v-bind:key="imagelink" :src="imagelink"
-                    alt="">
+                <img v-for="(item, idx) in value.refundItems" :key="item.id ?? idx" :src="item.productImage"
+                    :alt="item.productName">
             </div>
             <div class="order_mini_meta">
                 <span>Refund number: <strong class="text_theme">{{ value.id }}</strong></span>
@@ -81,10 +81,11 @@ export default {
             }
         }
     },
+    emits: ["update:modelValue"],
     props: {
         modelValue: {
             type: OrderRefundValue,
-            req: true
+            required: true
         }
     }
 }

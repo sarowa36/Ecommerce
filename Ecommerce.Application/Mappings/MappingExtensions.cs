@@ -67,14 +67,32 @@ public static class MappingExtensions
         return entity;
     }
 
-    public static CategoryListValueVM ToListValueVM(this Category category) => new()
+    public static CategoryListValueVM ToListValueVM(this Category category, HashSet<int>? visited = null)
     {
-        Id = category.Id,
-        Name = category.Name,
-        ParentId = category.ParentId,
-        SortIndex = category.SortIndex,
-        Childrens = category.Childrens?.Select(x => x.ToListValueVM()).ToList() ?? new List<CategoryListValueVM>()
-    };
+        visited ??= new HashSet<int>();
+        if (!visited.Add(category.Id))
+        {
+            return new CategoryListValueVM
+            {
+                Id = category.Id,
+                Name = category.Name,
+                ParentId = category.ParentId,
+                SortIndex = category.SortIndex
+            };
+        }
+
+        return new CategoryListValueVM
+        {
+            Id = category.Id,
+            Name = category.Name,
+            ParentId = category.ParentId,
+            SortIndex = category.SortIndex,
+            Childrens = category.Childrens?
+                .Where(x => !visited.Contains(x.Id))
+                .Select(x => x.ToListValueVM(new HashSet<int>(visited)))
+                .ToList() ?? new List<CategoryListValueVM>()
+        };
+    }
 
     public static CategoryUpdateVM ToUpdateVM(this Category category) => new()
     {
@@ -136,21 +154,21 @@ public static class MappingExtensions
     // Addresses
     public static UserAddress ToEntity(this CreateAddressDTO dto) => new()
     {
-        Name = dto.Name,
+        Name = dto.Name.Trim(),
         CityId = dto.CityId,
         DistrictId = dto.DistrictId,
-        Zip = int.TryParse(dto.Zip, out var zip) ? zip : 0,
-        Detail = dto.Detail
+        Zip = NormalizeZip(dto.Zip),
+        Detail = dto.Detail.Trim()
     };
 
     public static UserAddress ToEntity(this UpdateAddressDTO dto) => new()
     {
         Id = dto.Id,
-        Name = dto.Name,
+        Name = dto.Name.Trim(),
         CityId = dto.CityId,
         DistrictId = dto.DistrictId,
-        Zip = int.TryParse(dto.Zip, out var zip) ? zip : 0,
-        Detail = dto.Detail
+        Zip = NormalizeZip(dto.Zip),
+        Detail = dto.Detail.Trim()
     };
 
     public static AddressListValueVM ToListValueVM(this UserAddress address) => new()
@@ -159,9 +177,19 @@ public static class MappingExtensions
         Name = address.Name,
         CityId = address.CityId,
         DistrictId = address.DistrictId,
-        Zip = address.Zip,
+        Zip = NormalizeZip(address.Zip),
         Detail = address.Detail
     };
+
+    private static string NormalizeZip(string? zip)
+    {
+        if (string.IsNullOrWhiteSpace(zip))
+            return string.Empty;
+        var trimmed = zip.Trim();
+        return trimmed.All(char.IsDigit) && trimmed.Length < 5
+            ? trimmed.PadLeft(5, '0')
+            : trimmed;
+    }
 
     // Customer Saves
     public static CustomerSave ToEntity(this CreateCustomerSaveDTO dto) => new()
@@ -205,11 +233,13 @@ public static class MappingExtensions
         Id = order.Id,
         OrderItems = order.OrderItems?.Select(x => x.ToUserOrderItemVM()).ToList() ?? new List<UserOrderItemVM>(),
         TotalPrice = order.TotalPrice,
+        Discount = Math.Max(0m, order.TotalPrice - order.PaidPrice),
         PaidPrice = order.PaidPrice,
         CargoCode = order.CargoCode,
         OrderStatus = order.OrderStatus,
         CreateDate = order.CreateDate,
-        Address = order.Address,
+        DeliveredDate = order.DeliveredDate,
+        Address = order.Address?.ToListValueVM(),
         TargetName = order.TargetName,
         TargetPhone = order.TargetPhone
     };

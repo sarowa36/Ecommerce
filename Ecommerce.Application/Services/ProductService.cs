@@ -13,6 +13,7 @@ namespace Ecommerce.Application.Services;
 public class ProductService : IProductService
 {
     private readonly IProductRepository _productRepository;
+    private readonly ICategoryRepository _categoryRepository;
     private readonly IProductReviewRepository _reviewRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IFileStorageService _fileStorageService;
@@ -20,12 +21,14 @@ public class ProductService : IProductService
 
     public ProductService(
         IProductRepository productRepository,
+        ICategoryRepository categoryRepository,
         IProductReviewRepository reviewRepository,
         IUnitOfWork unitOfWork,
         IFileStorageService fileStorageService,
         IServiceErrorContainer errorContainer)
     {
         _productRepository = productRepository;
+        _categoryRepository = categoryRepository;
         _reviewRepository = reviewRepository;
         _unitOfWork = unitOfWork;
         _fileStorageService = fileStorageService;
@@ -34,8 +37,18 @@ public class ProductService : IProductService
 
     public async Task CreateAsync(CreateProductDTO model)
     {
+        if (!await ValidateCategoryExistsAsync(model.CategoryId))
+            return;
+
+        var savedImages = await SaveImagesAsync(model.Images);
+        if (savedImages.Count == 0)
+        {
+            _errorContainer.AddError("images", "Please upload at least one valid product image (.jpg, .jpeg, .png, .webp).");
+            return;
+        }
+
         var product = model.ToEntity();
-        product.Images = await SaveImagesAsync(model.Images);
+        product.Images = savedImages;
 
         await _productRepository.AddAsync(product);
         await _unitOfWork.SaveChangesAsync();
@@ -47,12 +60,12 @@ public class ProductService : IProductService
         string? sortKey,
         string? sortOrder)
     {
-        if (!string.IsNullOrWhiteSpace(sortKey))
-            sortKey = char.ToUpper(sortKey[0]) + sortKey[1..];
+        var safePage = Math.Max(1, page);
+        var skip = itemsPerPage > 0 ? (safePage - 1) * itemsPerPage : 0;
+        var isDesc = string.Equals(sortOrder, "desc", StringComparison.OrdinalIgnoreCase);
 
-        var isDesc = !string.IsNullOrWhiteSpace(sortOrder) && sortOrder == "desc";
         var (items, totalCount) = await _productRepository.GetAdminPagedAsync(
-            (page - 1) * itemsPerPage,
+            skip,
             itemsPerPage,
             sortKey,
             isDesc);
@@ -87,8 +100,18 @@ public class ProductService : IProductService
             return;
         }
 
+        if (!await ValidateCategoryExistsAsync(model.CategoryId))
+            return;
+
+        var savedImages = await SaveImagesAsync(model.Images);
+        if (savedImages.Count == 0)
+        {
+            _errorContainer.AddError("images", "Please keep or upload at least one valid product image.");
+            return;
+        }
+
         model.ApplyTo(existing);
-        existing.Images = await SaveImagesAsync(model.Images);
+        existing.Images = savedImages;
 
         _productRepository.Update(existing);
         await _unitOfWork.SaveChangesAsync();
@@ -120,7 +143,7 @@ public class ProductService : IProductService
             min,
             max,
             search,
-            page);
+            Math.Max(1, page));
 
         var stats = await _reviewRepository.GetRatingStatsByProductIdsAsync(items.Select(x => x.Id));
         var vms = items.Select(x =>
@@ -153,6 +176,20 @@ public class ProductService : IProductService
         return vm;
     }
 
+    private async Task<bool> ValidateCategoryExistsAsync(int? categoryId)
+    {
+        if (!categoryId.HasValue)
+            return true;
+
+        if (categoryId.Value <= 0 || !await _categoryRepository.AnyAsync(x => x.Id == categoryId.Value))
+        {
+            _errorContainer.AddError("categoryId", "Selected category was not found.");
+            return false;
+        }
+
+        return true;
+    }
+
     private async Task<List<string>> SaveImagesAsync(List<FileUploadItem> images)
     {
         var result = new List<string>();
@@ -164,11 +201,30 @@ public class ProductService : IProductService
                 if (!string.IsNullOrEmpty(savedPath))
                     result.Add(savedPath);
             }
-            else if (!string.IsNullOrWhiteSpace(img.Link))
+            else if (IsSafeExistingImageLink(img.Link))
             {
-                result.Add(img.Link);
+                result.Add(img.Link!.Trim());
             }
         }
         return result;
+    }
+
+    private static bool IsSafeExistingImageLink(string? link)
+    {
+        if (string.IsNullOrWhiteSpace(link))
+            return false;
+
+        var trimmed = link.Trim();
+        if (trimmed.Contains("..", StringComparison.Ordinal))
+            return false;
+
+        if (trimmed.StartsWith("/Admin/Product/", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("Admin/Product/", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+               && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
     }
 }

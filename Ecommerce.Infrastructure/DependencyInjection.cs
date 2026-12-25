@@ -59,6 +59,7 @@ public static class DependencyInjection
                 {
                     opt.LoginPath = "/Login";
                     opt.Events.OnRedirectToLogin = OnRedirectToLoginAsync;
+                    opt.Events.OnRedirectToAccessDenied = OnRedirectToAccessDeniedAsync;
                 });
             });
 
@@ -99,5 +100,11 @@ public static class DependencyInjection
 
         context.Response.StatusCode = StatusCodes.Status302Found;
         await context.Response.WriteAsJsonAsync(new { redirect = context.RedirectUri });
+    }
+
+    private static async Task OnRedirectToAccessDeniedAsync(RedirectContext<CookieAuthenticationOptions> context)
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new { modelOnly = "You do not have permission to perform this action." });
     }
 }

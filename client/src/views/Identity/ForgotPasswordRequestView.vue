@@ -9,18 +9,20 @@
 </script>
 <template>
     <IdentityPageLayout img="/registerimage.svg">
-        <div class="h4 font_roboto_mono text-center text_theme">Forgot Password</div>
-        <span class="col-12 text-danger white-space-pre-line text-center">{{ errors.modelOnly }}</span>
-        <div class="col-md-7 form-group">
-            <TextBox v-model="email" placeholder="Enter your email address" :error-message="errors.email" />
-        </div>
-        <div class="col-md-7 p-2">
-            <button type="button" class="btn btn-outline-primary p-3 w-100" @click="sendRequest" :disabled="uiStore.isLoading">
-                <template v-if="uiStore.isLoading">
-                    <VProgressCircular indeterminate size="22" />
-                </template>
-                <template v-else>Send Reset Link</template></button>
-        </div>
+        <form class="row justify-content-center w-100 g-3 m-0" @submit.prevent="sendRequest">
+            <div class="h4 font_roboto_mono text-center text_theme">Forgot Password</div>
+            <span v-if="errors.modelOnly" class="col-12 text-danger white-space-pre-line text-center">{{ errors.modelOnly }}</span>
+            <div class="col-md-7 form-group">
+                <TextBox v-model="email" placeholder="Enter your email address" :error-message="errors.email" />
+            </div>
+            <div class="col-md-7 p-2">
+                <button type="submit" class="btn btn-outline-primary p-3 w-100" :disabled="uiStore.isLoading">
+                    <template v-if="uiStore.isLoading">
+                        <VProgressCircular indeterminate size="22" />
+                    </template>
+                    <template v-else>Send Reset Link</template></button>
+            </div>
+        </form>
     </IdentityPageLayout>
 </template>
 <script>

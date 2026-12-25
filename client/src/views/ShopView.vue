@@ -98,17 +98,27 @@ const buildCategoryTree = () => {
 
 const paramSearch = (param: string) => {
   showMobileFilters.value = false
-  router.push({ query: { ...route.query, search: param || undefined, page: 1 } })
+  const trimmed = param?.trim() || undefined
+  router.push({ query: { ...route.query, search: trimmed, page: 1 } })
 }
 
-const priceRangeSearch = (minVal: number, maxVal: number) => {
+const priceRangeSearch = (minVal: number | string, maxVal: number | string) => {
   showMobileFilters.value = false
-  router.push({ query: { ...route.query, min: minVal, max: maxVal, page: 1 } })
+  const parsedMin = minVal !== '' && minVal != null && !Number.isNaN(Number(minVal)) ? Number(minVal) : undefined
+  const parsedMax = maxVal !== '' && maxVal != null && !Number.isNaN(Number(maxVal)) ? Number(maxVal) : undefined
+  router.push({
+    query: {
+      ...route.query,
+      min: parsedMin,
+      max: parsedMax,
+      page: 1
+    }
+  })
 }
 
-const sort = (param: number) => {
+const sort = (param: number | null) => {
   showMobileFilters.value = false
-  router.push({ query: { ...route.query, sort: param, page: 1 } })
+  router.push({ query: { ...route.query, sort: param ?? 0, page: 1 } })
 }
 
 const paginationChange = (newPage: number) => {

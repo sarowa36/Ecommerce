@@ -60,16 +60,19 @@ public class CategoryController : Controller
     {
         _errorContainer.BindValidation(await _updateValidator.ValidateAsync(model));
         var category = await _errorContainer.ExecuteAsync(() => _categoryService.GetAsync(model.Id));
-        await _errorContainer.ExecuteAsync(() => _categoryService.UpdateAsync(model.ApplyTo(category!)));
+        if (_errorContainer.IsSuccess && category != null)
+            await _errorContainer.ExecuteAsync(() => _categoryService.UpdateAsync(model.ApplyTo(category)));
         return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
 
+    [HttpPost]
     public async Task<IActionResult> UpdateSortIndex(Dictionary<int, int> sortIndex)
     {
         await _errorContainer.ExecuteAsync(() => _categoryService.UpdateSortIndexAsync(sortIndex));
         return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
 
+    [HttpPost]
     public async Task<IActionResult> Delete(int id)
     {
         await _errorContainer.ExecuteAsync(() => _categoryService.DeleteAsync(id));

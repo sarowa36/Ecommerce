@@ -87,7 +87,10 @@ public class IdentityService : IIdentityService
         var result = await _userManager.ChangePasswordAsync(user, model.OldPassword, model.NewPassword);
         _errorContainer.BindError(result.ToErrorModel());
         if (_errorContainer.IsSuccess)
+        {
             await _userManager.UpdateSecurityStampAsync(user);
+            await _signInManager.SignOutAsync();
+        }
     }
 
     public async Task UpdateProfileAsync(ApplicationUser user, UpdateProfileDTO model)
@@ -118,8 +121,16 @@ public class IdentityService : IIdentityService
 
     public async Task<ApplicationUser?> GetUserAsync(string usernameOrEmail)
     {
-        var user = await _userManager.FindByNameAsync(usernameOrEmail)
-                   ?? await _userManager.FindByEmailAsync(usernameOrEmail);
+        if (string.IsNullOrWhiteSpace(usernameOrEmail))
+        {
+            _errorContainer.AddModelOnlyError("User Not Found");
+            return null;
+        }
+
+        var key = usernameOrEmail.Trim();
+        var user = await _userManager.FindByIdAsync(key)
+                   ?? await _userManager.FindByNameAsync(key)
+                   ?? await _userManager.FindByEmailAsync(key);
 
         if (user == null)
             _errorContainer.AddModelOnlyError("User Not Found");

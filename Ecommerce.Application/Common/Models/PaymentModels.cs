@@ -3,6 +3,7 @@ namespace Ecommerce.Application.Common.Models;
 public class PaymentInitResult
 {
     public bool IsSuccess { get; set; }
+    public string? Token { get; set; }
     public string? PaymentPageUrl { get; set; }
     public string? ErrorMessage { get; set; }
 }

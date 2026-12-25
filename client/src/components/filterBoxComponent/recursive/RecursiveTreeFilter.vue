@@ -2,12 +2,12 @@
 import { FilterBoxLayout } from '../';
 import { RecursiveItemValue } from './RecursiveItemValue';
 import RecursiveItem from './RecursiveItem.vue';
-const modelValue=defineModel({type:[],required:true})
-const {title}=defineProps(["title"])
+const modelValue = defineModel({ type: Array, required: true })
+const { title } = defineProps(['title'])
 </script>
 <template>
     <FilterBoxLayout>
-        <div class="h5">{{ title }}</div>
+        <div class="h5 theme_heading">{{ title }}</div>
         <div class="filter">
             <ul>
               <RecursiveItem v-for="(item,index) in modelValue" v-bind:key="item.id" v-model="modelValue[index]" ></RecursiveItem>

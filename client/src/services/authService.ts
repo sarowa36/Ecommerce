@@ -43,6 +43,6 @@ export const authService = {
     return axios.postForm('Identity/UpdateProfile', payload)
   },
   logout() {
-    return axios.get('Identity/Logout')
+    return axios.postForm('Identity/Logout', {})
   }
 }

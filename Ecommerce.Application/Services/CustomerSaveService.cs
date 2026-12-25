@@ -30,21 +30,21 @@ public class CustomerSaveService : ICustomerSaveService
 
     public async Task AddItemAsync(string userId, int saveId, int productId)
     {
-        if (await _customerSaveItemRepository.AnyAsync(x => x.CustomerSaveId == saveId && x.ProductId == productId))
+        if (!await _customerSaveRepository.AnyAsync(x => x.Id == saveId && x.UserId == userId))
         {
-            _errorContainer.AddModelOnlyError("Ürün listede mevcut");
+            _errorContainer.AddModelOnlyError("Saved list not found.");
             return;
         }
 
         if (!await _productRepository.AnyAsync(x => x.Id == productId))
         {
-            _errorContainer.AddModelOnlyError("Ürün bulunamadı");
+            _errorContainer.AddModelOnlyError("Product not found.");
             return;
         }
 
-        if (!await _customerSaveRepository.AnyAsync(x => x.Id == saveId && x.UserId == userId))
+        if (await _customerSaveItemRepository.AnyAsync(x => x.CustomerSaveId == saveId && x.ProductId == productId))
         {
-            _errorContainer.AddModelOnlyError("Liste bulunamadı");
+            _errorContainer.AddModelOnlyError("Product is already in this list.");
             return;
         }
 
@@ -58,16 +58,33 @@ public class CustomerSaveService : ICustomerSaveService
 
     public async Task CreateAsync(CustomerSave customerSave)
     {
+        customerSave.Name = customerSave.Name.Trim();
+
         if (await _customerSaveRepository.AnyAsync(x => x.Name == customerSave.Name && x.UserId == customerSave.UserId))
         {
-            _errorContainer.AddError("name", "Aynı ada sahip bir liste mevcut");
+            _errorContainer.AddError("name", "A list with this name already exists.");
             return;
         }
 
-        if (await _customerSaveRepository.CountAsync(x => x.UserId == customerSave.UserId) > 12)
+        if (await _customerSaveRepository.CountAsync(x => x.UserId == customerSave.UserId) >= 12)
         {
-            _errorContainer.AddModelOnlyError("En fazla 12 adet liste oluşturabilirsin");
+            _errorContainer.AddModelOnlyError("You can create up to 12 saved lists.");
             return;
+        }
+
+        if (customerSave.Items is { Count: > 0 })
+        {
+            var validItems = new List<CustomerSaveItem>();
+            foreach (var item in customerSave.Items)
+            {
+                if (item.ProductId <= 0 || !await _productRepository.AnyAsync(x => x.Id == item.ProductId))
+                {
+                    _errorContainer.AddModelOnlyError("Product not found.");
+                    return;
+                }
+                validItems.Add(item);
+            }
+            customerSave.Items = validItems;
         }
 
         await _customerSaveRepository.AddAsync(customerSave);
@@ -78,7 +95,7 @@ public class CustomerSaveService : ICustomerSaveService
     {
         var entity = await _customerSaveRepository.FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId);
         if (entity == null)
-            _errorContainer.AddModelOnlyError("Böyle bir liste mevcut değil");
+            _errorContainer.AddModelOnlyError("Saved list not found.");
 
         return entity;
     }
@@ -87,7 +104,7 @@ public class CustomerSaveService : ICustomerSaveService
     {
         var entity = await _customerSaveRepository.GetWithItemsAsync(id, userId);
         if (entity == null)
-            _errorContainer.AddModelOnlyError("Böyle bir liste mevcut değil");
+            _errorContainer.AddModelOnlyError("Saved list not found.");
 
         return entity;
     }
@@ -104,16 +121,27 @@ public class CustomerSaveService : ICustomerSaveService
 
     public async Task UpdateAsync(CustomerSave customerSave)
     {
+        customerSave.Name = customerSave.Name.Trim();
+
+        var existing = await _customerSaveRepository.FirstOrDefaultAsync(
+            x => x.Id == customerSave.Id && x.UserId == customerSave.UserId);
+        if (existing == null)
+        {
+            _errorContainer.AddModelOnlyError("Saved list not found.");
+            return;
+        }
+
         if (await _customerSaveRepository.AnyAsync(x =>
                 x.Id != customerSave.Id
                 && x.Name == customerSave.Name
                 && x.UserId == customerSave.UserId))
         {
-            _errorContainer.AddError("name", "Aynı ada sahip bir liste mevcut");
+            _errorContainer.AddError("name", "A list with this name already exists.");
             return;
         }
 
-        _customerSaveRepository.Update(customerSave);
+        existing.Name = customerSave.Name;
+        _customerSaveRepository.Update(existing);
         await _unitOfWork.SaveChangesAsync();
     }
 
@@ -122,7 +150,7 @@ public class CustomerSaveService : ICustomerSaveService
         var entity = await _customerSaveRepository.FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId);
         if (entity == null)
         {
-            _errorContainer.AddModelOnlyError("Böyle bir liste mevcut değil");
+            _errorContainer.AddModelOnlyError("Saved list not found.");
             return;
         }
 
@@ -135,7 +163,7 @@ public class CustomerSaveService : ICustomerSaveService
         var item = await _customerSaveItemRepository.GetByUserSaveAndProductAsync(userId, saveId, productId);
         if (item == null)
         {
-            _errorContainer.AddModelOnlyError("Object doesnt exist");
+            _errorContainer.AddModelOnlyError("Item not found in this list.");
             return;
         }
 

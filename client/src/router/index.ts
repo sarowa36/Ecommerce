@@ -173,6 +173,7 @@ const router = createRouter({
         },
         {
           path: 'Product',
+          redirect: { name: router_names.admin_product_list },
           children: [
             {
               path: 'Create',
@@ -195,6 +196,7 @@ const router = createRouter({
         },
         {
           path: 'Category',
+          redirect: { name: router_names.admin_category_list },
           children: [
             {
               path: 'List/:id(\\d+)?',
@@ -217,6 +219,7 @@ const router = createRouter({
         },
         {
           path: 'Orders',
+          redirect: { name: router_names.admin_order_list },
           children: [
             {
               path: 'List',
@@ -227,6 +230,7 @@ const router = createRouter({
         },
         {
           path: 'OrderRefunds',
+          redirect: { name: router_names.admin_order_refunds_list },
           children: [
             {
               path: 'List',
@@ -250,6 +254,7 @@ const router = createRouter({
     {
       path: '/User',
       name: router_names.user,
+      redirect: { name: router_names.user_profile },
       children: [
         {
           path: 'Cart',

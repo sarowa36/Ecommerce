@@ -13,22 +13,25 @@ public class OrderController : Controller
     private readonly IOrderService _orderService;
     private readonly IServiceErrorContainer _errorContainer;
     private readonly IMailService _mailService;
+    private readonly ILogger<OrderController> _logger;
 
     public OrderController(
         IOrderService orderService,
         IServiceErrorContainer errorContainer,
-        IMailService mailService)
+        IMailService mailService,
+        ILogger<OrderController> logger)
     {
         _orderService = orderService;
         _errorContainer = errorContainer;
         _mailService = mailService;
+        _logger = logger;
     }
 
     public async Task<IActionResult> GetList(OrderStatus? orderStatus, int index)
     {
         const int maxCount = 12;
         var orders = await _errorContainer.ExecuteAsync(() => _orderService.GetAllOrdersAsync(orderStatus, index, maxCount));
-        var orderCount = await _errorContainer.ExecuteAsync(() => _orderService.GetAllOrdersCountAsync());
+        var orderCount = await _errorContainer.ExecuteAsync(() => _orderService.GetAllOrdersCountAsync(orderStatus));
         return _errorContainer.IsSuccess
             ? Ok(new { values = orders!.Select(x => x.ToUserOrderVM()).ToList(), count = orderCount })
             : BadRequest(_errorContainer.Errors);
@@ -38,7 +41,17 @@ public class OrderController : Controller
     public async Task<IActionResult> Accept(int id)
     {
         var order = await _errorContainer.ExecuteAsync(() => _orderService.AcceptAsync(id));
-        await _errorContainer.ExecuteAsync(() => _mailService.SendApprovedOrderMailAsync(order!.User.Email!, order));
+        if (_errorContainer.IsSuccess && order?.User?.Email != null)
+        {
+            try
+            {
+                await _mailService.SendApprovedOrderMailAsync(order.User.Email, order);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Order #{OrderId} was accepted, but sending approval email failed.", id);
+            }
+        }
         return _errorContainer.IsSuccess ? Ok(order?.ToUserOrderVM()) : BadRequest(_errorContainer.Errors);
     }
 

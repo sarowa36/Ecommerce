@@ -67,6 +67,22 @@ public class OrderService : IOrderService
         return order;
     }
 
+    public async Task SetOrderTokenAsync(Order order, string token)
+    {
+        order.Token = token;
+        _orderRepository.Update(order);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task DeleteDraftOrderAsync(Order order)
+    {
+        if (order.OrderStatus != OrderStatus.PaymentFail || order.PaymentResult != null)
+            return;
+
+        _orderRepository.Remove(order);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
     public async Task<Order?> UpdateOrderFromPaymentCallbackAsync(PaymentCallbackResult checkoutForm)
     {
         if (!int.TryParse(checkoutForm.BasketId, out var orderId))
@@ -82,6 +98,13 @@ public class OrderService : IOrderService
             return null;
         }
 
+        if (!string.IsNullOrEmpty(order.Token)
+            && !string.Equals(order.Token, checkoutForm.Token, StringComparison.Ordinal))
+        {
+            _errorContainer.AddModelOnlyError("Invalid payment token");
+            return null;
+        }
+
         order.PaymentResult = checkoutForm.RawJson;
         order.Token = checkoutForm.Token;
         order.OrderStatus = checkoutForm.PaymentStatus == "SUCCESS"
@@ -94,6 +117,42 @@ public class OrderService : IOrderService
         return order;
     }
 
+    public async Task<Order?> ProcessWebhookPaymentAsync(PaymentCallbackResult checkoutForm, object? requestValue)
+    {
+        Order? order = null;
+        if (!string.IsNullOrWhiteSpace(checkoutForm.Token))
+            order = await _orderRepository.FirstOrDefaultAsync(x => x.Token == checkoutForm.Token);
+
+        if (order == null && int.TryParse(checkoutForm.BasketId, out var basketOrderId))
+            order = await _orderRepository.GetByIdAsync(basketOrderId);
+
+        if (order == null)
+        {
+            _errorContainer.AddError("token", "There is no order with this token");
+            return null;
+        }
+
+        if (requestValue != null)
+            order.WebhookRequests.Add(requestValue);
+
+        // Only allow transitioning an unpaid/failed draft order; never regress an already approved/shipped/delivered/cancelled order.
+        var isPaid = checkoutForm.PaymentStatus == "SUCCESS"
+            && string.Equals(checkoutForm.Status, "success", StringComparison.OrdinalIgnoreCase);
+
+        Order? transitionedToPaid = null;
+        if (order.OrderStatus == OrderStatus.PaymentFail && isPaid)
+        {
+            order.OrderStatus = OrderStatus.WaitingApprove;
+            order.Token ??= checkoutForm.Token;
+            order.PaymentResult ??= checkoutForm.RawJson;
+            transitionedToPaid = order;
+        }
+
+        _orderRepository.Update(order);
+        await _unitOfWork.SaveChangesAsync();
+        return transitionedToPaid;
+    }
+
     public async Task UpdateOrderStatusAsync(string token, OrderStatus orderStatus, object? requestValue)
     {
         var order = await _orderRepository.FirstOrDefaultAsync(x => x.Token == token);
@@ -103,7 +162,9 @@ public class OrderService : IOrderService
             return;
         }
 
-        order.OrderStatus = orderStatus;
+        if (order.OrderStatus == OrderStatus.PaymentFail && orderStatus == OrderStatus.WaitingApprove)
+            order.OrderStatus = OrderStatus.WaitingApprove;
+
         if (requestValue != null)
             order.WebhookRequests.Add(requestValue);
 
@@ -127,7 +188,7 @@ public class OrderService : IOrderService
 
     public async Task<int> GetUserOrderCountAsync(ApplicationUser user)
     {
-        return await _orderRepository.CountAsync(x => x.UserId == user.Id);
+        return await _orderRepository.CountAsync(x => x.UserId == user.Id && x.OrderStatus != OrderStatus.PaymentFail);
     }
 
     public async Task<Order?> GetOrderAsync(int id)
@@ -144,9 +205,11 @@ public class OrderService : IOrderService
         return await _orderRepository.GetAllOrdersWithItemsAsync(orderStatus, index, count);
     }
 
-    public async Task<int> GetAllOrdersCountAsync()
+    public async Task<int> GetAllOrdersCountAsync(OrderStatus? orderStatus = null)
     {
-        return await _orderRepository.CountAsync();
+        return orderStatus.HasValue
+            ? await _orderRepository.CountAsync(x => x.OrderStatus == orderStatus.Value)
+            : await _orderRepository.CountAsync();
     }
 
     public async Task<Order?> AcceptAsync(int orderId)
@@ -196,6 +259,7 @@ public class OrderService : IOrderService
         }
 
         order.OrderStatus = OrderStatus.Delivered;
+        order.DeliveredDate = DateTime.Now;
         _orderRepository.Update(order);
         await _unitOfWork.SaveChangesAsync();
         return order;
@@ -203,84 +267,52 @@ public class OrderService : IOrderService
 
     public async Task<Order?> IgnoreWithRefundAsync(int orderId)
     {
-        await _unitOfWork.BeginTransactionAsync();
-        try
+        var order = await _orderRepository.GetByIdWithItemsAsync(orderId);
+        if (order == null)
         {
-            var order = await _orderRepository.GetByIdWithItemsAsync(orderId);
-            if (order == null)
-            {
-                _errorContainer.AddModelOnlyError("Order Not Exist");
-                await _unitOfWork.RollbackTransactionAsync();
-                return null;
-            }
-
-            order.OrderStatus = OrderStatus.Ignored;
-            _orderRepository.Update(order);
-            await _unitOfWork.SaveChangesAsync();
-
-            if (DateTime.Now - order.CreateDate < TimeSpan.FromHours(24))
-                await _paymentService.CancelOrderAsync(order);
-            else
-                await _paymentService.RefundOrderAsync(order);
-
-            if (_errorContainer.IsSuccess)
-            {
-                await _unitOfWork.CommitTransactionAsync();
-                return order;
-            }
-
-            await _unitOfWork.RollbackTransactionAsync();
+            _errorContainer.AddModelOnlyError("Order Not Exist");
             return null;
         }
-        catch
+
+        if (order.OrderStatus != OrderStatus.WaitingApprove
+            && order.OrderStatus != OrderStatus.ApprovedAndPreparing)
         {
-            await _unitOfWork.RollbackTransactionAsync();
-            throw;
+            _errorContainer.AddModelOnlyError("Only orders awaiting approval or preparing can be ignored.");
+            return null;
         }
+
+        var paymentOp = await _paymentService.CancelOrRefundOrderAsync(order, "Order ignored by seller");
+        if (!_errorContainer.IsSuccess || !paymentOp.IsSuccess)
+            return null;
+
+        order.OrderStatus = OrderStatus.Ignored;
+        _orderRepository.Update(order);
+        await _unitOfWork.SaveChangesAsync();
+        return order;
     }
 
     public async Task<Order?> CancelByUserWithRefundAsync(int orderId, string userId)
     {
-        await _unitOfWork.BeginTransactionAsync();
-        try
+        var order = await _orderRepository.FirstOrDefaultAsync(x => x.Id == orderId && x.UserId == userId);
+        if (order == null)
         {
-            var order = await _orderRepository.FirstOrDefaultAsync(x => x.Id == orderId && x.UserId == userId);
-            if (order == null)
-            {
-                _errorContainer.AddModelOnlyError("Order doesnt exist");
-                await _unitOfWork.RollbackTransactionAsync();
-                return null;
-            }
-
-            if (order.OrderStatus != OrderStatus.WaitingApprove)
-            {
-                _errorContainer.AddModelOnlyError("Order cant cancel because approved");
-                await _unitOfWork.RollbackTransactionAsync();
-                return null;
-            }
-
-            order.OrderStatus = OrderStatus.Cancelled;
-            _orderRepository.Update(order);
-            await _unitOfWork.SaveChangesAsync();
-
-            if (DateTime.Now - order.CreateDate < TimeSpan.FromHours(24))
-                await _paymentService.CancelOrderAsync(order, "User based cancellation request");
-            else
-                await _paymentService.RefundOrderAsync(order);
-
-            if (_errorContainer.IsSuccess)
-            {
-                await _unitOfWork.CommitTransactionAsync();
-                return order;
-            }
-
-            await _unitOfWork.RollbackTransactionAsync();
+            _errorContainer.AddModelOnlyError("Order doesnt exist");
             return null;
         }
-        catch
+
+        if (order.OrderStatus != OrderStatus.WaitingApprove)
         {
-            await _unitOfWork.RollbackTransactionAsync();
-            throw;
+            _errorContainer.AddModelOnlyError("Order cant cancel because approved");
+            return null;
         }
+
+        var paymentOp = await _paymentService.CancelOrRefundOrderAsync(order, "User based cancellation request");
+        if (!_errorContainer.IsSuccess || !paymentOp.IsSuccess)
+            return null;
+
+        order.OrderStatus = OrderStatus.Cancelled;
+        _orderRepository.Update(order);
+        await _unitOfWork.SaveChangesAsync();
+        return order;
     }
 }

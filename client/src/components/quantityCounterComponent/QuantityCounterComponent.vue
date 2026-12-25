@@ -14,12 +14,12 @@ defineProps({
 <template>
     <div class="cart_counter">
         <div class="cart_counter_inner">
-        <button type="button" :class="{ 'btn btn-outline-dark': true, 'active': modelValue == 1 }" :disabled="modelValue == 1"
+        <button type="button" :class="{ 'btn btn-outline-dark': true, 'active': modelValue <= 1 }" :disabled="modelValue <= 1 || uiStore.isLoading"
             @click="$emit('update:modelValue',modelValue-1)">
             <FontAwesomeIcon icon="minus" />
         </button>
         <input type="text" class="form-control border-dark" :value="modelValue" disabled>
-        <button type="button" class="btn btn-outline-dark" @click="$emit('update:modelValue',modelValue+1)">
+        <button type="button" class="btn btn-outline-dark" :disabled="uiStore.isLoading" @click="$emit('update:modelValue',modelValue+1)">
             <FontAwesomeIcon icon="plus" />
         </button>
         <div v-if="uiStore.isLoading" class="cart_counter_overlay">

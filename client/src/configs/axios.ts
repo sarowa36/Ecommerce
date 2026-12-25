@@ -37,12 +37,18 @@ export default function setupAxios(app: App<Element>, pinia: Pinia) {
         toast.error(
           'A server error occurred. Please try again later.\n' + (response.data?.modelOnly || '')
         )
-      } else if (requestErrorGroup) {
-        const detail = response.data?.modelOnly || ''
+      } else if (requestErrorGroup && response.status !== 404) {
+        const detail = response.data?.modelOnly || response.data?.ModelOnly || ''
         if (detail) {
           toast.warning(detail)
         } else {
-          toast.warning('Please check your request and try again.')
+          const hasFieldErrors =
+            response.data &&
+            typeof response.data === 'object' &&
+            Object.keys(response.data).length > 0
+          if (!hasFieldErrors) {
+            toast.warning('Please check your request and try again.')
+          }
         }
       }
 

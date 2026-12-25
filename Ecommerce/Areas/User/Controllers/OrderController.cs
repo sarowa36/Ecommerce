@@ -35,6 +35,7 @@ public class OrderController : Controller
             : BadRequest(_errorContainer.Errors);
     }
 
+    [HttpPost]
     public async Task<IActionResult> Cancel(int orderId)
     {
         var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());

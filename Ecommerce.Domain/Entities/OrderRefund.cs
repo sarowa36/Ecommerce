@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Ecommerce.Domain.Entities;
@@ -23,4 +24,7 @@ public class OrderRefund : IIntIdentity, ICreateDate
 
     public DateTime CreateDate { get; set; }
     public string? RefundResult { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 }

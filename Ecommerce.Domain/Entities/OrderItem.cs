@@ -1,4 +1,5 @@
 using Ecommerce.Domain.ValueObjects;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Ecommerce.Domain.Entities;
@@ -24,4 +25,7 @@ public class OrderItem : IIntIdentity
     public int Quantity { get; set; }
     public int RefundableQuantity { get; set; }
     public List<SelectedProductVariation> Variation { get; set; } = new();
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 }
