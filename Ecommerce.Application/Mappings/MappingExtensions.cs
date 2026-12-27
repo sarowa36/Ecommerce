@@ -107,8 +107,11 @@ public static class MappingExtensions
         Name = dto.Name,
         Description = dto.Description,
         Price = dto.Price,
+        CompareAtPrice = dto.CompareAtPrice,
+        Stock = dto.Stock,
         CategoryId = dto.CategoryId,
-        Variation = dto.Variation
+        Variation = dto.Variation,
+        VariantStocks = dto.VariantStocks
     };
 
     public static Product ApplyTo(this UpdateProductDTO dto, Product entity)
@@ -116,8 +119,11 @@ public static class MappingExtensions
         entity.Name = dto.Name;
         entity.Description = dto.Description;
         entity.Price = dto.Price;
+        entity.CompareAtPrice = dto.CompareAtPrice;
+        entity.Stock = dto.Stock;
         entity.CategoryId = dto.CategoryId;
         entity.Variation = dto.Variation;
+        entity.VariantStocks = dto.VariantStocks;
         return entity;
     }
 
@@ -126,6 +132,8 @@ public static class MappingExtensions
         Id = product.Id.ToString(),
         Name = product.Name,
         Price = product.Price,
+        CompareAtPrice = product.CompareAtPrice,
+        Stock = product.Stock,
         Image = product.Images.FirstOrDefault()
     };
 
@@ -135,9 +143,12 @@ public static class MappingExtensions
         Name = product.Name,
         Description = product.Description,
         Price = product.Price,
+        CompareAtPrice = product.CompareAtPrice,
+        Stock = product.Stock,
         CategoryId = product.CategoryId,
         Images = product.Images,
-        Variation = product.Variation
+        Variation = product.Variation,
+        VariantStocks = product.VariantStocks
     };
 
     public static GetProductValueVM ToGetValueVM(this Product product) => new()
@@ -145,8 +156,11 @@ public static class MappingExtensions
         Id = product.Id.ToString(),
         Name = product.Name,
         Price = product.Price,
+        CompareAtPrice = product.CompareAtPrice,
+        Stock = product.Stock,
         Images = product.Images,
         Variation = product.Variation,
+        VariantStocks = product.VariantStocks,
         CategoryId = product.CategoryId,
         Description = product.Description
     };
@@ -222,6 +236,8 @@ public static class MappingExtensions
                 Id = item.Product.Id,
                 Name = item.Product.Name,
                 Price = item.Product.Price,
+                CompareAtPrice = item.Product.CompareAtPrice,
+                Stock = item.Product.Stock,
                 Images = item.Product.Images
             }
             : null!
@@ -233,7 +249,11 @@ public static class MappingExtensions
         Id = order.Id,
         OrderItems = order.OrderItems?.Select(x => x.ToUserOrderItemVM()).ToList() ?? new List<UserOrderItemVM>(),
         TotalPrice = order.TotalPrice,
-        Discount = Math.Max(0m, order.TotalPrice - order.PaidPrice),
+        ShippingFee = order.ShippingFee,
+        Discount = order.DiscountAmount > 0m
+            ? order.DiscountAmount
+            : Math.Max(0m, order.TotalPrice + order.ShippingFee - order.PaidPrice),
+        CouponCode = order.CouponCode,
         PaidPrice = order.PaidPrice,
         CargoCode = order.CargoCode,
         OrderStatus = order.OrderStatus,
@@ -243,6 +263,79 @@ public static class MappingExtensions
         TargetName = order.TargetName,
         TargetPhone = order.TargetPhone
     };
+
+    public static AdminOrderVM ToAdminOrderVM(this Order order)
+    {
+        var (legacyPaymentId, legacyErrMsg, legacyErrCode, legacyErrGroup) = ExtractLegacyPaymentDiagnostics(order.PaymentResult);
+        var failureReason = order.PaymentFailureReason ?? legacyErrMsg;
+
+        if (order.OrderStatus == Ecommerce.Domain.Enums.OrderStatus.PaymentFail && string.IsNullOrWhiteSpace(failureReason))
+        {
+            failureReason = string.IsNullOrWhiteSpace(order.PaymentResult)
+                ? "Customer left the payment page before completing checkout (no payment callback received)."
+                : "Payment was declined or cancelled during gateway verification.";
+        }
+
+        return new AdminOrderVM
+        {
+            Id = order.Id,
+            OrderItems = order.OrderItems?.Select(x => x.ToUserOrderItemVM()).ToList() ?? new List<UserOrderItemVM>(),
+            TotalPrice = order.TotalPrice,
+            ShippingFee = order.ShippingFee,
+            Discount = order.DiscountAmount > 0m
+                ? order.DiscountAmount
+                : Math.Max(0m, order.TotalPrice + order.ShippingFee - order.PaidPrice),
+            CouponCode = order.CouponCode,
+            PaidPrice = order.PaidPrice,
+            CargoCode = order.CargoCode,
+            OrderStatus = order.OrderStatus,
+            CreateDate = order.CreateDate,
+            DeliveredDate = order.DeliveredDate,
+            Address = order.Address?.ToListValueVM(),
+            TargetName = order.TargetName,
+            TargetPhone = order.TargetPhone,
+            CustomerName = order.User != null ? $"{order.User.Name} {order.User.Surname}".Trim() : null,
+            CustomerEmail = order.User?.Email,
+            PaymentId = !string.IsNullOrWhiteSpace(order.PaymentId) ? order.PaymentId : legacyPaymentId,
+            PaymentFailureReason = failureReason,
+            PaymentErrorCode = !string.IsNullOrWhiteSpace(order.PaymentErrorCode) ? order.PaymentErrorCode : legacyErrCode,
+            PaymentErrorGroup = !string.IsNullOrWhiteSpace(order.PaymentErrorGroup) ? order.PaymentErrorGroup : legacyErrGroup
+        };
+    }
+
+    private static (string? PaymentId, string? ErrorMessage, string? ErrorCode, string? ErrorGroup) ExtractLegacyPaymentDiagnostics(string? rawJson)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+            return (null, null, null, null);
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(rawJson);
+            var root = doc.RootElement;
+            if (root.ValueKind != System.Text.Json.JsonValueKind.Object)
+                return (null, null, null, null);
+
+            static string? ReadProp(System.Text.Json.JsonElement el, string camel, string pascal)
+            {
+                if (el.TryGetProperty(camel, out var c) && c.ValueKind == System.Text.Json.JsonValueKind.String)
+                    return c.GetString();
+                if (el.TryGetProperty(pascal, out var p) && p.ValueKind == System.Text.Json.JsonValueKind.String)
+                    return p.GetString();
+                return null;
+            }
+
+            return (
+                ReadProp(root, "paymentId", "PaymentId"),
+                ReadProp(root, "errorMessage", "ErrorMessage"),
+                ReadProp(root, "errorCode", "ErrorCode"),
+                ReadProp(root, "errorGroup", "ErrorGroup")
+            );
+        }
+        catch
+        {
+            return (null, null, null, null);
+        }
+    }
 
     public static UserOrderItemVM ToUserOrderItemVM(this OrderItem item) => new()
     {
@@ -394,7 +487,13 @@ public static class MappingExtensions
         ProductImage = item.Product?.Images.FirstOrDefault(),
         ProductName = item.Product?.Name ?? string.Empty,
         ProductPrice = item.Product?.Price ?? 0,
+        CompareAtPrice = item.Product?.CompareAtPrice,
         Quantity = item.Quantity,
+        AvailableStock = item.Product != null
+            ? Ecommerce.Domain.Common.ProductStockHelper.GetAvailableStock(
+                item.Product,
+                Ecommerce.Domain.Common.ProductStockHelper.ToSelectionDictionary(item.Variation))
+            : 0,
         Variation = item.Variation?.Select(x => x.ToVM()).ToList() ?? new List<SelectedProductVariationVM>()
     };
 }

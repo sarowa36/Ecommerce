@@ -1,11 +1,13 @@
 using Ecommerce.Application.Abstractions.Persistence;
 using Ecommerce.Application.Abstractions.Persistence.Repositories;
 using Ecommerce.Application.Abstractions.Services;
+using Ecommerce.Application.Common.Helpers;
 using Ecommerce.Application.Common.Models;
 using Ecommerce.Application.Common.Results;
 using Ecommerce.Application.DTOs.Products;
 using Ecommerce.Application.Mappings;
 using Ecommerce.Application.ViewModels.Products;
+using Ecommerce.Domain.Common;
 using Ecommerce.Domain.Enums;
 
 namespace Ecommerce.Application.Services;
@@ -48,7 +50,9 @@ public class ProductService : IProductService
         }
 
         var product = model.ToEntity();
+        product.Description = HtmlContentSanitizer.Sanitize(product.Description);
         product.Images = savedImages;
+        ProductStockHelper.NormalizeInventory(product);
 
         await _productRepository.AddAsync(product);
         await _unitOfWork.SaveChangesAsync();
@@ -85,6 +89,21 @@ public class ProductService : IProductService
         return (vms, totalCount);
     }
 
+    public async Task<List<LowStockProductVM>> GetLowStockAsync(int threshold = 5, int take = 15)
+    {
+        var items = await _productRepository.GetLowStockAsync(threshold, take);
+        return items.Select(x => new LowStockProductVM
+        {
+            Id = x.Id,
+            Name = x.Name,
+            Price = x.Price,
+            Stock = x.Stock,
+            Image = x.Images.FirstOrDefault(),
+            VariantCount = x.VariantStocks?.Count ?? 0,
+            OutOfStockVariantCount = x.VariantStocks?.Count(v => v.Stock <= 0) ?? 0
+        }).ToList();
+    }
+
     public async Task<UpdateProductVM?> GetForUpdateAsync(int id)
     {
         var product = await _productRepository.GetByIdAsync(id);
@@ -111,7 +130,9 @@ public class ProductService : IProductService
         }
 
         model.ApplyTo(existing);
+        existing.Description = HtmlContentSanitizer.Sanitize(existing.Description);
         existing.Images = savedImages;
+        ProductStockHelper.NormalizeInventory(existing);
 
         _productRepository.Update(existing);
         await _unitOfWork.SaveChangesAsync();
@@ -135,7 +156,8 @@ public class ProductService : IProductService
         int? min,
         int? max,
         string? search,
-        int page = 1)
+        int page = 1,
+        bool inStockOnly = false)
     {
         var (items, count) = await _productRepository.GetCatalogFilteredAsync(
             categories,
@@ -143,7 +165,8 @@ public class ProductService : IProductService
             min,
             max,
             search,
-            Math.Max(1, page));
+            Math.Max(1, page),
+            inStockOnly: inStockOnly);
 
         var stats = await _reviewRepository.GetRatingStatsByProductIdsAsync(items.Select(x => x.Id));
         var vms = items.Select(x =>

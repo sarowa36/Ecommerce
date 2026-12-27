@@ -17,10 +17,10 @@ public class ContactController : Controller
         _errorContainer = errorContainer;
     }
 
-    public async Task<IActionResult> GetList()
+    public async Task<IActionResult> GetList(int page = 1, int pageSize = 20)
     {
-        var messages = await _contactService.GetAllAsync();
-        return Ok(messages);
+        var (values, count, unreadCount) = await _contactService.GetPagedAsync(page, pageSize);
+        return Ok(new { values, count, unreadCount });
     }
 
     [HttpPost]

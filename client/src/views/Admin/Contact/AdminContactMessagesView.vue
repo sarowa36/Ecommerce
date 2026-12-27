@@ -2,24 +2,36 @@
 import { onMounted, ref } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { useToast } from 'vue-toastification'
-import { VDialog, VCard, VCardText, VCardActions, VSpacer, VBtn } from 'vuetify/components'
+import { VDialog, VCard, VCardText, VCardActions, VSpacer, VBtn, VPagination } from 'vuetify/components'
 import { DashboardLayout } from '@/components/dashboard'
 import { contactService } from '@/services'
 import { useUiStore } from '@/stores/uiStore'
 import type { ContactMessageDto } from '@/types'
 
+const pageSize = 20
 const toast = useToast()
 const uiStore = useUiStore()
 
 const messages = ref<ContactMessageDto[]>([])
+const page = ref(1)
+const totalPage = ref(0)
 const showDeleteDialog = ref(false)
 const deletingMessage = ref<ContactMessageDto | null>(null)
 
 const loadMessages = async () => {
-  const res = await contactService.getAdminList()
-  if (res.isSuccess && Array.isArray(res.data)) {
-    messages.value = res.data
+  const res = await contactService.getAdminList(page.value, pageSize)
+  if (res.isSuccess && res.data && Array.isArray(res.data.values)) {
+    messages.value = res.data.values
+    totalPage.value = Math.ceil((res.data.count || 0) / pageSize)
+  } else {
+    messages.value = []
+    totalPage.value = 0
   }
+}
+
+const paginationChange = async (newPage: number) => {
+  page.value = newPage
+  await loadMessages()
 }
 
 const markAsRead = async (msg: ContactMessageDto) => {
@@ -41,6 +53,9 @@ const confirmDelete = async () => {
   if (res.isSuccess) {
     toast.success('Message deleted.')
     showDeleteDialog.value = false
+    if (messages.value.length === 1 && page.value > 1) {
+      page.value -= 1
+    }
     await loadMessages()
   }
 }
@@ -101,6 +116,16 @@ onMounted(loadMessages)
             </div>
           </div>
           <p class="mb-0 mt-2 white-space-pre-line">{{ msg.message }}</p>
+        </div>
+
+        <div v-if="totalPage > 1" class="mt-2">
+          <v-pagination
+            v-model="page"
+            :length="totalPage"
+            :total-visible="5"
+            density="comfortable"
+            @update:modelValue="paginationChange"
+          />
         </div>
       </div>
     </div>

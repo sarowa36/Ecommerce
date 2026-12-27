@@ -41,7 +41,7 @@ import { useToast } from 'vue-toastification';
               this.errors = {};
               var response= await axios.postForm("Identity/ForgotPasswordRequest",{email:this.email});
               if (response.isSuccess)
-                    this.toast.success("Please check your email and click the password reset link.");
+                    this.toast.success("If an account exists for that email address, a password reset link has been sent.");
                 else
                     this.errors = response.data;
             }

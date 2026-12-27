@@ -38,12 +38,16 @@ public class OrderRefundController : Controller
         return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
 
-    public async Task<IActionResult> GetList()
+    public async Task<IActionResult> GetList(int page = 1, int pageSize = 20)
     {
+        var safePage = Math.Max(1, page);
+        var safeSize = Math.Clamp(pageSize, 1, 50);
         var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
-        var orderRefunds = await _errorContainer.ExecuteAsync(() => _orderRefundService.GetUserRefundsAsync(user!.Id));
+        var orderRefunds = await _errorContainer.ExecuteAsync(() =>
+            _orderRefundService.GetUserRefundsAsync(user!.Id, (safePage - 1) * safeSize, safeSize));
+        var count = await _errorContainer.ExecuteAsync(() => _orderRefundService.GetUserRefundsCountAsync(user!.Id));
         return _errorContainer.IsSuccess
-            ? Ok(orderRefunds!.Select(x => x.ToUserVM()).ToList())
+            ? Ok(new { values = orderRefunds!.Select(x => x.ToUserVM()).ToList(), count })
             : BadRequest(_errorContainer.Errors);
     }
 

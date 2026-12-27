@@ -24,6 +24,7 @@ public class ContactController : Controller
     }
 
     [HttpPost]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("contact")]
     public async Task<IActionResult> Send(CreateContactMessageDTO model)
     {
         _errorContainer.BindValidation(await _validator.ValidateAsync(model));

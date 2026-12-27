@@ -42,10 +42,15 @@ public class ContactService : IContactService
         await _unitOfWork.SaveChangesAsync();
     }
 
-    public async Task<List<ContactMessageVM>> GetAllAsync()
+    public async Task<(List<ContactMessageVM> Values, int TotalCount, int UnreadCount)> GetPagedAsync(int page = 1, int pageSize = 20)
     {
-        var items = await _contactRepository.GetAllOrderedAsync();
-        return items.Select(x => x.ToVM()).ToList();
+        var safePage = Math.Max(1, page);
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+        var (items, totalCount, unreadCount) = await _contactRepository.GetPagedOrderedAsync(
+            (safePage - 1) * safeSize,
+            safeSize);
+
+        return (items.Select(x => x.ToVM()).ToList(), totalCount, unreadCount);
     }
 
     public async Task MarkAsReadAsync(int id)

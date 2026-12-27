@@ -13,10 +13,12 @@ const isSuccess = ref(false)
 const isDone = ref(false)
 
 onMounted(async () => {
-  const response = await authService.confirmEmail(
-    String(route.params.userId || ''),
-    String(route.params.token || '')
-  )
+  const userId = String(route.params.userId || '')
+  const token = String(route.params.token || '')
+  if (typeof window !== 'undefined' && token) {
+    window.history.replaceState(window.history.state, '', '/EmailConfirm')
+  }
+  const response = await authService.confirmEmail(userId, token)
   isSuccess.value = response.isSuccess
   isDone.value = true
 })

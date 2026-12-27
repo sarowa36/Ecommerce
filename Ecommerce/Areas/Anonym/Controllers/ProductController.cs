@@ -20,9 +20,10 @@ public class ProductController : Controller
         int? min,
         int? max,
         string? search,
-        int page = 1)
+        int page = 1,
+        bool inStockOnly = false)
     {
-        var (values, count) = await _productService.GetCatalogListAsync(categories, sort, min, max, search, page);
+        var (values, count) = await _productService.GetCatalogListAsync(categories, sort, min, max, search, page, inStockOnly);
         return Ok(new { values, count });
     }
 

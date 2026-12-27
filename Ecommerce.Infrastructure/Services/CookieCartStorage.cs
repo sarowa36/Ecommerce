@@ -9,6 +9,7 @@ namespace Ecommerce.Infrastructure.Services;
 public class CookieCartStorage : ICookieCartStorage
 {
     private const string ShoppingCartCookieName = "shoppingCart";
+    private const int MaxGuestCartLines = 30;
 
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IDataProtector _protector;
@@ -28,7 +29,9 @@ public class CookieCartStorage : ICookieCartStorage
         try
         {
             var json = _protector.Unprotect(protectedValue);
-            return JsonConvert.DeserializeObject<List<CookieCartValue>>(json) ?? new List<CookieCartValue>();
+            return (JsonConvert.DeserializeObject<List<CookieCartValue>>(json) ?? new List<CookieCartValue>())
+                .Take(MaxGuestCartLines)
+                .ToList();
         }
         catch
         {
@@ -42,13 +45,17 @@ public class CookieCartStorage : ICookieCartStorage
         if (context == null)
             return;
 
-        var json = JsonConvert.SerializeObject(items);
+        var boundedItems = items.Take(MaxGuestCartLines).ToList();
+        var json = JsonConvert.SerializeObject(boundedItems);
         var protectedValue = _protector.Protect(json);
         context.Response.Cookies.Append(ShoppingCartCookieName, protectedValue, new CookieOptions
         {
             HttpOnly = true,
             IsEssential = true,
-            SameSite = SameSiteMode.Lax
+            SameSite = SameSiteMode.Lax,
+            Secure = context.Request.IsHttps,
+            Expires = DateTimeOffset.UtcNow.AddDays(14),
+            Path = "/"
         });
     }
 

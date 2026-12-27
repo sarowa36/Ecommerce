@@ -144,8 +144,20 @@ watch(() => route.params.id, loadSave)
             >
               {{ item.product.name }}
             </RouterLink>
-            <div v-if="item.product.price != null" class="fw-semibold text-muted">
-              ${{ item.product.price }}
+            <div v-if="item.product.price != null" class="d-flex align-items-center flex-wrap gap-2">
+              <span class="fw-semibold text_theme">${{ item.product.price }}</span>
+              <del
+                v-if="item.product.compareAtPrice && item.product.compareAtPrice > item.product.price"
+                class="small text-muted"
+              >
+                ${{ item.product.compareAtPrice }}
+              </del>
+              <span
+                v-if="item.product.stock !== undefined && item.product.stock <= 0"
+                class="badge bg-danger-subtle text-danger border border-danger-subtle"
+              >
+                Out of Stock
+              </span>
             </div>
           </div>
           <div class="save_product_actions">

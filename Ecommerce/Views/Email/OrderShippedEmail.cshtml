@@ -1,0 +1,85 @@
+@using Ecommerce.Application.Abstractions.Services
+@using Ecommerce.Extensions
+@using Ecommerce.Domain.Entities
+@inject ICitiesAndDistrictsProvider _ctdv
+@model Order
+@section style {
+    <style>
+        .order_table {
+            width: 100%;
+        }
+
+        .order_item_image {
+            width: 64px;
+        }
+
+        .cargo_banner {
+            background-color: #f1f8f4;
+            border-left: 4px solid #328B56;
+            padding: 14px 16px;
+            margin-bottom: 20px;
+        }
+    </style>
+}
+@{
+    ViewData["Title"] = "Siparişiniz Kargoya Verildi";
+}
+<div class="cargo_banner">
+    <p class="description">
+        Merhaba <strong>@Model.TargetName</strong>, <strong>#@Model.Id</strong> numaralı siparişiniz kargoya teslim edilmiştir.
+    </p>
+    <p style="margin-top:8px;font-size:15px;">
+        <strong>Kargo Takip Kodu:</strong> <span style="color:#224F34;font-weight:700;">@Model.CargoCode</span>
+    </p>
+</div>
+
+<h3>Gönderilen Ürünler</h3>
+<hr class="divider" />
+<table class="order_table">
+    <thead>
+        <tr>
+            <td>Görsel</td>
+            <td>Ürün</td>
+            <td>Adet</td>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model.OrderItems)
+        {
+            var isExternalImage = !string.IsNullOrWhiteSpace(item.ProductImage)
+                && (item.ProductImage.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                    || item.ProductImage.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+            var imgSrc = isExternalImage ? item.ProductImage : $"cid:product_{item.ProductId}";
+            <tr>
+                <td><img src="@imgSrc" class="order_item_image" /></td>
+                <td>
+                    <strong>@item.ProductName</strong>
+                    @if (item.Variation != null && item.Variation.Count > 0)
+                    {
+                        <div style="font-size:12px;color:#555;">
+                            @string.Join(", ", item.Variation.Select(v => $"{v.Name}: {v.Value}"))
+                        </div>
+                    }
+                </td>
+                <td>@item.Quantity adet</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<h3 style="margin-top:20px;">Teslimat Adresi</h3>
+<hr class="divider" />
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" border="0">
+    <tbody>
+        <tr>
+            <td class="kvl kvl-key">Alıcı :</td>
+            <td class="kvl kvl-value">@Model.TargetName (@Model.TargetPhone)</td>
+        </tr>
+        <tr>
+            <td class="kvl kvl-key">Adres :</td>
+            <td class="kvl kvl-value">
+                @(Model.Address != null ? $"{_ctdv.GetCity(Model.Address.CityId)?.Name} / {_ctdv.GetDistrict(Model.Address.DistrictId)?.Name} ({Model.Address.Zip}) - {Model.Address.Detail}" : "")
+            </td>
+        </tr>
+    </tbody>
+</table>

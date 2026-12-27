@@ -4,9 +4,12 @@ using Ecommerce.Application.DTOs.Auth;
 using Ecommerce.Application.Mappings;
 using Ecommerce.Domain.Entities;
 using FluentValidation;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.WebUtilities;
+using System.Security.Claims;
 using System.Text;
 
 namespace Ecommerce.Controllers;
@@ -18,6 +21,7 @@ public class IdentityController : Controller
     private readonly IShoppingCartService _shoppingCartService;
     private readonly IServiceErrorContainer _errorContainer;
     private readonly IRoleService _roleService;
+    private readonly IAntiforgery _antiforgery;
     private readonly IValidator<RegisterDTO> _registerValidator;
     private readonly IValidator<LoginDTO> _loginValidator;
     private readonly IValidator<ForgotPasswordConfirmDTO> _forgotPasswordValidator;
@@ -31,6 +35,7 @@ public class IdentityController : Controller
         IServiceErrorContainer errorContainer,
         IRoleService roleService,
         IMailService mailService,
+        IAntiforgery antiforgery,
         IValidator<RegisterDTO> registerValidator,
         IValidator<LoginDTO> loginValidator,
         IValidator<ForgotPasswordConfirmDTO> forgotPasswordValidator,
@@ -43,6 +48,7 @@ public class IdentityController : Controller
         _errorContainer = errorContainer;
         _roleService = roleService;
         _mailService = mailService;
+        _antiforgery = antiforgery;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
         _forgotPasswordValidator = forgotPasswordValidator;
@@ -51,7 +57,15 @@ public class IdentityController : Controller
         _logger = logger;
     }
 
+    [HttpGet]
+    public IActionResult CsrfToken()
+    {
+        IssueXsrfCookie();
+        return NoContent();
+    }
+
     [HttpPost]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> Register(RegisterDTO model)
     {
         _errorContainer.BindValidation(await _registerValidator.ValidateAsync(model));
@@ -85,29 +99,48 @@ public class IdentityController : Controller
     }
 
     [HttpPost]
+    [EnableRateLimiting("mail")]
     public async Task<IActionResult> ResendConfirmationEmail(string email)
     {
         if (string.IsNullOrWhiteSpace(email))
             return BadRequest(new Dictionary<string, string> { ["email"] = "Email is required." });
 
-        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetUserAsync(email));
-        if (_errorContainer.IsSuccess && user is { EmailConfirmed: false })
+        // Always return 200 OK regardless of whether the email exists to prevent account enumeration.
+        var user = await _identityService.FindUserSilentlyAsync(email);
+        if (user is { EmailConfirmed: false })
         {
-            var token = await _identityService.CreateEmailConfirmationTokenAsync(user);
-            await _errorContainer.ExecuteAsync(() => _mailService.SendConfirmationMailAsync(user, token));
+            try
+            {
+                var token = await _identityService.CreateEmailConfirmationTokenAsync(user);
+                await _mailService.SendConfirmationMailAsync(user, token);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to resend confirmation email for {Email}.", email);
+            }
         }
 
-        return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
+        return Ok();
     }
 
     [HttpPost]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> Login(LoginDTO model)
     {
         _errorContainer.BindValidation(await _loginValidator.ValidateAsync(model));
 
-        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetUserAsync(model.Email));
-        await _errorContainer.ExecuteAsync(() => _identityService.LoginAsync(user!, model.Password));
-        await _errorContainer.ExecuteAsync(() => _shoppingCartService.CookieCartConvertToDbCartAsync(user!));
+        var user = await _errorContainer.ExecuteAsync(() =>
+            _identityService.LoginWithCredentialsAsync(model.Email, model.Password));
+
+        if (_errorContainer.IsSuccess && user != null)
+        {
+            await _errorContainer.ExecuteAsync(() => _shoppingCartService.CookieCartConvertToDbCartAsync(user));
+            // Update HttpContext.User immediately so the refreshed XSRF-TOKEN matches the newly authenticated identity.
+            HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+                new[] { new Claim(ClaimTypes.Name, user.UserName ?? user.Email ?? string.Empty) },
+                "Identity.Application"));
+            IssueXsrfCookie();
+        }
 
         return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
@@ -126,6 +159,7 @@ public class IdentityController : Controller
     }
 
     [HttpPost]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> EmailConfirm(string userId, string token)
     {
         if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(token))
@@ -137,40 +171,76 @@ public class IdentityController : Controller
         }
 
         var decodedToken = DecodeIdentityToken(token);
-        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetUserAsync(userId));
-        await _errorContainer.ExecuteAsync(() => _identityService.ConfirmEmailAsync(user!, decodedToken));
+        var user = await _identityService.FindUserSilentlyAsync(userId);
+        if (user == null)
+        {
+            return BadRequest(new Dictionary<string, string>
+            {
+                ["ModelOnly"] = "Invalid or expired confirmation link."
+            });
+        }
+
+        await _errorContainer.ExecuteAsync(() => _identityService.ConfirmEmailAsync(user, decodedToken));
         return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
 
     [HttpPost]
+    [EnableRateLimiting("mail")]
     public async Task<IActionResult> ForgotPasswordRequest(string email)
     {
         if (string.IsNullOrWhiteSpace(email))
             return BadRequest(new Dictionary<string, string> { ["email"] = "Please enter your email address." });
 
-        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetUserAsync(email));
-        var token = await _errorContainer.ExecuteAsync(() => _identityService.CreatePasswordResetTokenAsync(user!));
-        await _errorContainer.ExecuteAsync(() => _mailService.SendPasswordResetMailAsync(user!, token!));
-        return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
+        // Always return 200 OK regardless of whether the email exists to prevent account enumeration.
+        var user = await _identityService.FindUserSilentlyAsync(email);
+        if (user != null)
+        {
+            try
+            {
+                var token = await _identityService.CreatePasswordResetTokenAsync(user);
+                await _mailService.SendPasswordResetMailAsync(user, token);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Password reset email failed to send for {Email}.", email);
+            }
+        }
+
+        return Ok();
     }
 
     [HttpPost]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> ForgotPasswordConfirm(ForgotPasswordConfirmDTO model)
     {
         _errorContainer.BindValidation(await _forgotPasswordValidator.ValidateAsync(model));
         var decodedToken = DecodeIdentityToken(model.Token);
-        var user = await _errorContainer.ExecuteAsync(() => _identityService.GetUserAsync(model.UserId));
-        await _errorContainer.ExecuteAsync(() => _identityService.ResetPasswordAsync(user!, decodedToken, model.NewPassword));
+        var user = await _identityService.FindUserSilentlyAsync(model.UserId);
+        if (user == null)
+        {
+            return BadRequest(new Dictionary<string, string>
+            {
+                ["ModelOnly"] = "Invalid or expired password reset link."
+            });
+        }
+
+        await _errorContainer.ExecuteAsync(() => _identityService.ResetPasswordAsync(user, decodedToken, model.NewPassword));
         return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
 
     [Authorize]
     [HttpPost]
+    [EnableRateLimiting("auth")]
     public async Task<IActionResult> PasswordChange(ChangePasswordDTO model)
     {
         _errorContainer.BindValidation(await _changePasswordValidator.ValidateAsync(model));
         var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
         await _errorContainer.ExecuteAsync(() => _identityService.ChangePasswordAsync(user!, model));
+        if (_errorContainer.IsSuccess)
+        {
+            HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+            IssueXsrfCookie();
+        }
         return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
 
@@ -189,7 +259,25 @@ public class IdentityController : Controller
     public async Task<IActionResult> Logout()
     {
         await _errorContainer.ExecuteAsync(() => _identityService.LogoutAsync());
+        HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
+        IssueXsrfCookie();
         return Ok();
+    }
+
+    private void IssueXsrfCookie()
+    {
+        var tokens = _antiforgery.GetAndStoreTokens(HttpContext);
+        if (!string.IsNullOrEmpty(tokens.RequestToken))
+        {
+            Response.Cookies.Append("XSRF-TOKEN", tokens.RequestToken, new CookieOptions
+            {
+                HttpOnly = false,
+                IsEssential = true,
+                SameSite = SameSiteMode.Lax,
+                Secure = Request.IsHttps,
+                Path = "/"
+            });
+        }
     }
 
     private static string DecodeIdentityToken(string rawToken)
@@ -197,7 +285,6 @@ public class IdentityController : Controller
         if (string.IsNullOrWhiteSpace(rawToken))
             return string.Empty;
 
-        // If already contains standard Base64 '+', '/', or '=' characters, treat as raw Identity token.
         if (rawToken.Contains('+') || rawToken.Contains('/') || rawToken.Contains('='))
             return rawToken;
 

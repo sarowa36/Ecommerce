@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { VProgressCircular } from 'vuetify/components'
 import { useToast } from 'vue-toastification'
@@ -15,17 +15,26 @@ const router = useRouter()
 const toast = useToast()
 const uiStore = useUiStore()
 
+const capturedUserId = ref(String(route.params.userId || ''))
+const capturedToken = ref(String(route.params.token || ''))
 const newPassword = ref('')
 const newPasswordConfirm = ref('')
 const errors = ref<ApiErrorMap>({})
+
+onMounted(() => {
+  // Scrub sensitive one-time reset token from the browser address bar to prevent Referrer / history exposure.
+  if (typeof window !== 'undefined' && capturedToken.value) {
+    window.history.replaceState(window.history.state, '', '/ForgotPassword')
+  }
+})
 
 const sendRequest = async () => {
   errors.value = {}
   const response = await authService.forgotPasswordConfirm({
     newPassword: newPassword.value,
     newPasswordConfirm: newPasswordConfirm.value,
-    token: String(route.params.token || ''),
-    userId: String(route.params.userId || '')
+    token: capturedToken.value,
+    userId: capturedUserId.value
   })
   if (response.isSuccess) {
     toast.success('Password reset successfully. You can now sign in with your new password.')

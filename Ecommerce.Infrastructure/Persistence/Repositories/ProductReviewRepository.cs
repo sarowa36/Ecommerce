@@ -17,6 +17,7 @@ public class ProductReviewRepository : GenericRepository<ProductReview>, IProduc
             .Include(r => r.User)
             .Include(r => r.Votes)
             .OrderByDescending(r => r.CreateDate)
+            .Take(50)
             .ToListAsync(cancellationToken);
     }
 

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { VStepper, VSelect } from 'vuetify/components'
+import { useToast } from 'vue-toastification'
 import Carousel from '@/components/Carousel.vue'
 import { ProductComponentValue, ProductComponent } from '@/components/productComponent'
 import { QuantityCounterComponent } from '@/components/quantityCounterComponent'
@@ -10,11 +11,12 @@ import TextBox from '@/components/TextBox.vue'
 import { useCartStore, type CartItem } from '@/stores/CartStore'
 import { useLoginStore } from '@/stores/LoginStore'
 import { useUiStore } from '@/stores/uiStore'
-import { addressService, paymentService, productService } from '@/services'
+import { addressService, couponService, paymentService, productService } from '@/services'
 import { router_names } from '@/router'
-import type { AddressDto, ApiErrorMap } from '@/types'
+import type { AddressDto, ApiErrorMap, CouponCalculationDto, PricingConfigDto } from '@/types'
 
 const route = useRoute()
+const toast = useToast()
 const cartStore = useCartStore()
 const loginStore = useLoginStore()
 const uiStore = useUiStore()
@@ -22,12 +24,92 @@ const uiStore = useUiStore()
 const currentStep = ref(route.query.step === 'checkout' ? 2 : 1)
 const recommendedProducts = ref<ProductComponentValue[]>([])
 const addresses = ref<AddressDto[]>([])
+const pricingConfig = ref<PricingConfigDto>({
+  standardShippingFee: 14.9,
+  freeShippingThreshold: 150
+})
+
+const couponInput = ref('')
+const couponError = ref('')
+const appliedCoupon = ref<CouponCalculationDto | null>(null)
+
 const checkoutForm = ref({
   selectedAddressId: null as number | null,
   targetName: '',
   targetPhone: ''
 })
 const errors = ref<ApiErrorMap>({})
+
+const shippingFee = computed(() => {
+  if (cartStore.subtotal <= 0) return 0
+  return cartStore.subtotal >= pricingConfig.value.freeShippingThreshold
+    ? 0
+    : pricingConfig.value.standardShippingFee
+})
+
+const remainingForFreeShipping = computed(() =>
+  Math.max(0, pricingConfig.value.freeShippingThreshold - cartStore.subtotal)
+)
+
+const freeShippingProgress = computed(() => {
+  if (pricingConfig.value.freeShippingThreshold <= 0) return 100
+  return Math.min(100, Math.round((cartStore.subtotal / pricingConfig.value.freeShippingThreshold) * 100))
+})
+
+const discountAmount = computed(() => appliedCoupon.value?.discountAmount ?? 0)
+
+const finalPayableTotal = computed(() => {
+  if (cartStore.subtotal <= 0) return 0
+  return Math.max(1, cartStore.subtotal - discountAmount.value + shippingFee.value)
+})
+
+const hasOutOfStockCartItems = computed(() =>
+  cartStore.items.some((item) => item.availableStock <= 0 || item.quantity > item.availableStock)
+)
+
+const applyCoupon = async () => {
+  couponError.value = ''
+  const code = couponInput.value.trim()
+  if (!code) {
+    couponError.value = 'Please enter a coupon code.'
+    return
+  }
+
+  const res = await couponService.validate(code, cartStore.subtotal)
+  if (res.isSuccess && res.data) {
+    appliedCoupon.value = res.data
+    couponInput.value = res.data.code
+    toast.success(`Coupon ${res.data.code} applied!`)
+  } else {
+    appliedCoupon.value = null
+    const errData = (res.data as any) || {}
+    couponError.value = errData.couponCode || errData.modelOnly || 'Invalid coupon code.'
+  }
+}
+
+const removeCoupon = () => {
+  appliedCoupon.value = null
+  couponInput.value = ''
+  couponError.value = ''
+}
+
+watch(
+  () => cartStore.subtotal,
+  async (newSubtotal) => {
+    if (!appliedCoupon.value) return
+    if (newSubtotal <= 0) {
+      appliedCoupon.value = null
+      return
+    }
+    const res = await couponService.validate(appliedCoupon.value.code, newSubtotal)
+    if (res.isSuccess && res.data) {
+      appliedCoupon.value = res.data
+    } else {
+      appliedCoupon.value = null
+      couponError.value = 'Coupon removed because cart subtotal no longer meets requirements.'
+    }
+  }
+)
 
 const updateItemQuantity = async (item: CartItem, newQuantity: number) => {
   if (newQuantity < 1) return
@@ -46,9 +128,22 @@ const deleteCartItem = async (item: CartItem) => {
 
 const checkout = async () => {
   errors.value = {}
-  const response = await paymentService.startPayment(checkoutForm.value)
+  const response = await paymentService.startPayment({
+    ...checkoutForm.value,
+    couponCode: appliedCoupon.value?.code || null
+  })
   if (!response.isSuccess) {
     errors.value = response.data || {}
+    if (errors.value.couponCode) {
+      couponError.value = errors.value.couponCode
+    }
+  }
+}
+
+const loadPricingConfig = async () => {
+  const res = await couponService.getPricingConfig()
+  if (res.isSuccess && res.data) {
+    pricingConfig.value = res.data
   }
 }
 
@@ -87,7 +182,7 @@ onMounted(async () => {
     checkoutForm.value.targetName = loginStore.fullName
     checkoutForm.value.targetPhone = loginStore.user.phoneNumber || ''
   }
-  await Promise.all([loadProducts(), loadAddresses()])
+  await Promise.all([loadPricingConfig(), loadProducts(), loadAddresses()])
 })
 </script>
 
@@ -98,7 +193,30 @@ onMounted(async () => {
         <template v-slot:item.1>
           <div class="row py-2 py-md-4">
             <div class="col-xl-8">
-              <h3 class="mb-3 mb-md-4 theme_heading">Your Cart</h3>
+              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h3 class="mb-0 theme_heading">Your Cart</h3>
+              </div>
+
+              <div v-if="cartStore.items.length > 0 && pricingConfig.freeShippingThreshold > 0" class="free_shipping_box mb-3 p-3 bg-white theme_border">
+                <div class="d-flex justify-content-between align-items-center small mb-2">
+                  <span v-if="remainingForFreeShipping > 0">
+                    <FontAwesomeIcon icon="truck" class="text_theme me-1" />
+                    Add <strong>${{ remainingForFreeShipping.toFixed(2) }}</strong> more to unlock <strong>FREE Shipping</strong>!
+                  </span>
+                  <span v-else class="text_theme fw-semibold">
+                    <FontAwesomeIcon icon="check-circle" class="me-1" />
+                    You have unlocked FREE Shipping!
+                  </span>
+                  <span class="text-muted">{{ freeShippingProgress }}%</span>
+                </div>
+                <div class="progress" style="height: 7px">
+                  <div
+                    class="progress-bar"
+                    role="progressbar"
+                    :style="{ width: `${freeShippingProgress}%`, backgroundColor: 'var(--first-color)' }"
+                  ></div>
+                </div>
+              </div>
 
               <div v-if="cartStore.items.length === 0" class="theme_card p-4 p-md-5 text-center">
                 <FontAwesomeIcon icon="bag-shopping" class="fs-1 text_theme mb-3" />
@@ -131,14 +249,30 @@ onMounted(async () => {
                     >
                       {{ variation.name }}: {{ variation.value }}
                     </div>
+                    <div v-if="item.availableStock <= 0" class="small text-danger fw-medium mt-1">
+                      Out of stock — please remove this item
+                    </div>
+                    <div v-else-if="item.quantity > item.availableStock" class="small text-danger fw-medium mt-1">
+                      Only {{ item.availableStock }} left — please reduce quantity
+                    </div>
+                    <div v-else-if="item.availableStock <= 5" class="small text-warning-emphasis mt-1">
+                      Only {{ item.availableStock }} left in stock
+                    </div>
                   </div>
                   <div class="cart_product_price">
                     <span class="small text-muted d-md-block">Price</span>
                     <span class="fw-medium ms-1 ms-md-0">${{ item.productPrice }}</span>
+                    <del
+                      v-if="item.compareAtPrice && item.compareAtPrice > item.productPrice"
+                      class="small text-muted d-block"
+                    >
+                      ${{ item.compareAtPrice }}
+                    </del>
                   </div>
                   <div class="cart_product_qty">
                     <QuantityCounterComponent
                       :model-value="item.quantity"
+                      :max="Math.max(1, Math.min(99, item.availableStock || 99))"
                       @update:model-value="(val) => updateItemQuantity(item, val)"
                     />
                   </div>
@@ -163,27 +297,60 @@ onMounted(async () => {
             <div class="col-xl-4 ps-xl-4 mt-4 mt-xl-0">
               <div class="theme_card cart_amount_section p-4">
                 <h4 class="theme_heading">Summary</h4>
+
+                <div v-if="cartStore.items.length > 0" class="mt-3 mb-2">
+                  <div v-if="appliedCoupon" class="d-flex justify-content-between align-items-center theme_notice_muted py-2 px-3">
+                    <div>
+                      <FontAwesomeIcon icon="ticket" class="text_theme me-1" />
+                      <strong class="text_theme">{{ appliedCoupon.code }}</strong>
+                      <span class="small text-muted ms-1">(-${{ appliedCoupon.discountAmount.toFixed(2) }})</span>
+                    </div>
+                    <button type="button" class="btn btn-sm text-danger p-0" title="Remove coupon" @click="removeCoupon">
+                      <FontAwesomeIcon icon="xmark" />
+                    </button>
+                  </div>
+                  <form v-else class="d-flex gap-2" @submit.prevent="applyCoupon">
+                    <input
+                      v-model="couponInput"
+                      type="text"
+                      class="form-control form-control-sm"
+                      placeholder="Promo / Coupon code"
+                    />
+                    <button type="submit" class="btn btn-outline-primary btn-sm px-3" :disabled="uiStore.isLoading">
+                      Apply
+                    </button>
+                  </form>
+                  <div v-if="couponError" class="text-danger small mt-1">{{ couponError }}</div>
+                </div>
+
                 <ul class="cart_summary_list pt-2">
                   <li>
                     <div>Subtotal ({{ cartStore.totalItemCount }} items)</div>
                     <div>${{ cartStore.subtotal.toFixed(2) }}</div>
                   </li>
+                  <li v-if="discountAmount > 0">
+                    <div>Discount ({{ appliedCoupon?.code }})</div>
+                    <div class="text_theme fw-medium">-${{ discountAmount.toFixed(2) }}</div>
+                  </li>
                   <li>
                     <div>Shipping</div>
-                    <div class="text_theme fw-medium">Free</div>
+                    <div class="text_theme fw-medium">
+                      {{ shippingFee > 0 ? `$${shippingFee.toFixed(2)}` : 'Free' }}
+                    </div>
                   </li>
                   <li class="fw-bold text_theme">
                     <div>Total</div>
-                    <div>${{ cartStore.subtotal.toFixed(2) }}</div>
+                    <div>${{ finalPayableTotal.toFixed(2) }}</div>
                   </li>
                 </ul>
                 <button
                   v-if="cartStore.items.length > 0"
                   type="button"
                   class="btn btn-primary mt-3"
+                  :disabled="hasOutOfStockCartItems"
                   @click="currentStep = 2"
                 >
-                  Proceed to Checkout
+                  {{ hasOutOfStockCartItems ? 'Resolve Stock Limits First' : 'Proceed to Checkout' }}
                 </button>
               </div>
             </div>
@@ -216,8 +383,8 @@ onMounted(async () => {
                   Payment could not be completed. Your cart items are still saved — please check your card details and try again.
                 </div>
               </div>
-              <div v-if="errors.modelOnly" class="col-12 text-danger text-center">
-                {{ errors.modelOnly }}
+              <div v-if="errors.modelOnly || errors.couponCode" class="col-12 text-danger text-center">
+                {{ errors.modelOnly || errors.couponCode }}
               </div>
               <TextBox
                 v-model="checkoutForm.targetName"
@@ -248,6 +415,20 @@ onMounted(async () => {
                   :error-messages="errors.selectedAddressId"
                 />
               </div>
+
+              <div class="col-12">
+                <div class="theme_notice_muted d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                  <span>
+                    Subtotal: <strong>${{ cartStore.subtotal.toFixed(2) }}</strong>
+                    <template v-if="discountAmount > 0">
+                      · Coupon ({{ appliedCoupon?.code }}): <strong class="text_theme">-${{ discountAmount.toFixed(2) }}</strong>
+                    </template>
+                    · Shipping: <strong>{{ shippingFee > 0 ? `$${shippingFee.toFixed(2)}` : 'Free' }}</strong>
+                  </span>
+                  <span class="fs-6 text_theme fw-bold">Total: ${{ finalPayableTotal.toFixed(2) }}</span>
+                </div>
+              </div>
+
               <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <button
                   type="button"
@@ -259,10 +440,10 @@ onMounted(async () => {
                 <button
                   type="button"
                   class="btn btn-primary px-5 w-100 w-sm-auto pay_submit_btn"
-                  :disabled="uiStore.isLoading || addresses.length === 0"
+                  :disabled="uiStore.isLoading || addresses.length === 0 || hasOutOfStockCartItems"
                   @click="checkout"
                 >
-                  Pay ${{ cartStore.subtotal.toFixed(2) }}
+                  Pay ${{ finalPayableTotal.toFixed(2) }}
                 </button>
               </div>
             </div>
@@ -291,6 +472,10 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.free_shipping_box {
+  border-radius: var(--bs-border-radius);
+}
+
 .cart_product {
   display: grid;
   grid-template-columns: 100px 1fr 85px 135px 95px 44px;

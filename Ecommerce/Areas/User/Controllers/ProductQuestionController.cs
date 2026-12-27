@@ -37,10 +37,12 @@ public class ProductQuestionController : Controller
         return _errorContainer.IsSuccess ? Ok() : BadRequest(_errorContainer.Errors);
     }
 
-    public async Task<IActionResult> GetMyQuestions()
+    public async Task<IActionResult> GetMyQuestions(int page = 1, int pageSize = 20)
     {
         var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
-        var questions = await _errorContainer.ExecuteAsync(() => _questionService.GetUserQuestionsAsync(user!.Id));
-        return _errorContainer.IsSuccess ? Ok(questions) : BadRequest(_errorContainer.Errors);
+        var paged = await _errorContainer.ExecuteAsync(() => _questionService.GetUserQuestionsPagedAsync(user!.Id, page, pageSize));
+        return _errorContainer.IsSuccess
+            ? Ok(new { values = paged.Values, count = paged.TotalCount })
+            : BadRequest(_errorContainer.Errors);
     }
 }

@@ -5,6 +5,7 @@ using Ecommerce.Application.Common.Models;
 using Ecommerce.Application.Common.Results;
 using Ecommerce.Application.Mappings;
 using Ecommerce.Application.ViewModels.ShoppingCart;
+using Ecommerce.Domain.Common;
 using Ecommerce.Domain.Entities;
 using Ecommerce.Domain.ValueObjects;
 
@@ -56,6 +57,13 @@ public class ShoppingCartService : IShoppingCartService
             return;
         }
 
+        var availableStock = ProductStockHelper.GetAvailableStock(product, variation);
+        if (availableStock <= 0)
+        {
+            _errorContainer.AddModelOnlyError("This product option is currently out of stock.");
+            return;
+        }
+
         var cookieCart = _cookieCartStorage.GetCart();
         var existingItem = cookieCart.FirstOrDefault(x =>
             x.ProductId == productId
@@ -64,9 +72,16 @@ public class ShoppingCartService : IShoppingCartService
                 .OrderBy(y => y.Key)
                 .SequenceEqual(variation.OrderBy(y => y.Key)));
 
+        var targetQuantity = (existingItem?.Quantity ?? 0) + quantity;
+        if (targetQuantity > availableStock)
+        {
+            _errorContainer.AddModelOnlyError($"Only {availableStock} item(s) available in stock.");
+            return;
+        }
+
         if (existingItem != null)
         {
-            existingItem.Quantity = Math.Min(MaxItemQuantity, existingItem.Quantity + quantity);
+            existingItem.Quantity = Math.Min(MaxItemQuantity, targetQuantity);
         }
         else
         {
@@ -74,7 +89,7 @@ public class ShoppingCartService : IShoppingCartService
             cookieCart.Add(new CookieCartValue
             {
                 ProductId = productId,
-                Quantity = quantity,
+                Quantity = Math.Min(MaxItemQuantity, quantity),
                 Variation = variation.Select(x => new CookieSelectedProductVariation
                 {
                     Id = x.Key,
@@ -87,12 +102,12 @@ public class ShoppingCartService : IShoppingCartService
         _cookieCartStorage.SaveCart(cookieCart);
     }
 
-    public Task UpdateCookieCartItemQuantityAsync(string cartId, int quantity)
+    public async Task UpdateCookieCartItemQuantityAsync(string cartId, int quantity)
     {
         if (quantity is <= 0 or > MaxItemQuantity)
         {
             _errorContainer.AddModelOnlyError($"Quantity must be between 1 and {MaxItemQuantity}.");
-            return Task.CompletedTask;
+            return;
         }
 
         var cookieCart = _cookieCartStorage.GetCart();
@@ -100,12 +115,32 @@ public class ShoppingCartService : IShoppingCartService
         if (cartVal == null)
         {
             _errorContainer.AddModelOnlyError("Cart item doesnt exist");
-            return Task.CompletedTask;
+            return;
+        }
+
+        var product = await _productRepository.GetByIdAsync(cartVal.ProductId);
+        if (product == null)
+        {
+            _errorContainer.AddModelOnlyError("Product is no longer available.");
+            return;
+        }
+
+        var selectedDict = (cartVal.Variation ?? new List<CookieSelectedProductVariation>())
+            .Where(v => !string.IsNullOrWhiteSpace(v.Id) && !string.IsNullOrWhiteSpace(v.Value))
+            .GroupBy(v => v.Id)
+            .ToDictionary(g => g.Key, g => g.First().Value);
+
+        var availableStock = ProductStockHelper.GetAvailableStock(product, selectedDict);
+        if (quantity > availableStock)
+        {
+            _errorContainer.AddModelOnlyError(availableStock <= 0
+                ? "This product option is currently out of stock."
+                : $"Only {availableStock} item(s) available in stock.");
+            return;
         }
 
         cartVal.Quantity = quantity;
         _cookieCartStorage.SaveCart(cookieCart);
-        return Task.CompletedTask;
     }
 
     public Task DeleteCookieCartItemAsync(string cartId)
@@ -138,6 +173,12 @@ public class ShoppingCartService : IShoppingCartService
             if (product == null)
                 continue;
 
+            var cookieVars = cookieVal.Variation ?? new List<CookieSelectedProductVariation>();
+            var selectedDict = cookieVars
+                .Where(v => !string.IsNullOrWhiteSpace(v.Id) && !string.IsNullOrWhiteSpace(v.Value))
+                .GroupBy(v => v.Id)
+                .ToDictionary(g => g.Key, g => g.First().Value);
+
             result.Add(new AnonymShoppingCartListValueVM
             {
                 Id = cookieVal.Id,
@@ -145,8 +186,10 @@ public class ShoppingCartService : IShoppingCartService
                 ProductImage = product.Images.FirstOrDefault(),
                 ProductName = product.Name,
                 ProductPrice = product.Price,
+                CompareAtPrice = product.CompareAtPrice,
                 Quantity = Math.Clamp(cookieVal.Quantity, 1, MaxItemQuantity),
-                SelectedVariation = (cookieVal.Variation ?? new List<CookieSelectedProductVariation>()).Select(x => x.ToVM()).ToList()
+                AvailableStock = ProductStockHelper.GetAvailableStock(product, selectedDict),
+                SelectedVariation = cookieVars.Select(x => x.ToVM()).ToList()
             });
         }
 
@@ -175,6 +218,13 @@ public class ShoppingCartService : IShoppingCartService
             return;
         }
 
+        var availableStock = ProductStockHelper.GetAvailableStock(product, variation);
+        if (availableStock <= 0)
+        {
+            _errorContainer.AddModelOnlyError("This product option is currently out of stock.");
+            return;
+        }
+
         var userItems = await _shoppingCartItemRepository.GetListAsync(x => x.UserId == user.Id && x.ProductId == productId);
         var existingItem = userItems.FirstOrDefault(x =>
             (x.Variation ?? new List<SelectedProductVariation>())
@@ -182,9 +232,16 @@ public class ShoppingCartService : IShoppingCartService
                 .OrderBy(y => y.Key)
                 .SequenceEqual(variation.OrderBy(y => y.Key)));
 
+        var targetQuantity = (existingItem?.Quantity ?? 0) + quantity;
+        if (targetQuantity > availableStock)
+        {
+            _errorContainer.AddModelOnlyError($"Only {availableStock} item(s) available in stock.");
+            return;
+        }
+
         if (existingItem != null)
         {
-            existingItem.Quantity = Math.Min(MaxItemQuantity, existingItem.Quantity + quantity);
+            existingItem.Quantity = Math.Min(MaxItemQuantity, targetQuantity);
             _shoppingCartItemRepository.Update(existingItem);
         }
         else
@@ -193,7 +250,7 @@ public class ShoppingCartService : IShoppingCartService
             await _shoppingCartItemRepository.AddAsync(new ShoppingCartItem
             {
                 ProductId = productId,
-                Quantity = quantity,
+                Quantity = Math.Min(MaxItemQuantity, quantity),
                 UserId = user.Id,
                 Variation = variation.Select(x => new SelectedProductVariation
                 {
@@ -219,6 +276,23 @@ public class ShoppingCartService : IShoppingCartService
         if (cartVal == null)
         {
             _errorContainer.AddModelOnlyError("Cart item doesnt exist");
+            return;
+        }
+
+        var product = await _productRepository.GetByIdAsync(cartVal.ProductId);
+        if (product == null)
+        {
+            _errorContainer.AddModelOnlyError("Product is no longer available.");
+            return;
+        }
+
+        var selectedDict = ProductStockHelper.ToSelectionDictionary(cartVal.Variation);
+        var availableStock = ProductStockHelper.GetAvailableStock(product, selectedDict);
+        if (quantity > availableStock)
+        {
+            _errorContainer.AddModelOnlyError(availableStock <= 0
+                ? "This product option is currently out of stock."
+                : $"Only {availableStock} item(s) available in stock.");
             return;
         }
 
@@ -277,7 +351,12 @@ public class ShoppingCartService : IShoppingCartService
                 if (!IsVariationValid(product, varDict))
                     continue;
 
-                var clampedQty = Math.Clamp(cookieCartItem.Quantity, 1, MaxItemQuantity);
+                var availableStock = ProductStockHelper.GetAvailableStock(product, varDict);
+                if (availableStock <= 0)
+                    continue;
+
+                var maxQty = Math.Min(MaxItemQuantity, availableStock);
+                var clampedQty = Math.Clamp(cookieCartItem.Quantity, 1, maxQty);
 
                 var existing = cartItemList.FirstOrDefault(x =>
                     cookieCartItem.ProductId == x.ProductId
@@ -310,7 +389,7 @@ public class ShoppingCartService : IShoppingCartService
                 }
                 else
                 {
-                    existing.Quantity = Math.Min(MaxItemQuantity, existing.Quantity + clampedQty);
+                    existing.Quantity = Math.Min(maxQty, existing.Quantity + clampedQty);
                     if (existing.Id > 0)
                         _shoppingCartItemRepository.Update(existing);
                 }

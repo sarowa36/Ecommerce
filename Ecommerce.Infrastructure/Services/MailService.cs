@@ -1,5 +1,6 @@
 using Ecommerce.Application.Abstractions.Services;
 using Ecommerce.Domain.Entities;
+using Ecommerce.Domain.Enums;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.AspNetCore.Hosting;
@@ -43,17 +44,57 @@ public class MailService : IMailService
     public async Task SendApprovedOrderMailAsync(string to, Order order)
     {
         var body = await _templateRenderer.RenderOrderEmailAsync(order);
+        var linkedImages = CollectOrderProductImages(order.OrderItems);
+        await SendMailAsync(new[] { to }, $"Siparişiniz onaylandı (#{order.Id})", body, linkedImages);
+    }
+
+    public async Task SendOrderShippedMailAsync(string to, Order order)
+    {
+        var body = await _templateRenderer.RenderOrderShippedEmailAsync(order);
+        var linkedImages = CollectOrderProductImages(order.OrderItems);
+        await SendMailAsync(new[] { to }, $"Siparişiniz kargoya verildi (#{order.Id})", body, linkedImages);
+    }
+
+    public async Task SendRefundStatusMailAsync(string to, OrderRefund refund)
+    {
+        var body = await _templateRenderer.RenderOrderRefundStatusEmailAsync(refund);
+        var subject = refund.OrderRefundStatus switch
+        {
+            OrderRefundStatus.ApprovedAndWaitingDelivery => $"İade talebiniz onaylandı (#{refund.Id})",
+            OrderRefundStatus.Accepted => $"İade tutarınız ödendi (#{refund.Id})",
+            OrderRefundStatus.Ignored => $"İade talebiniz sonuçlandı (#{refund.Id})",
+            _ => $"İade talebi bilgilendirmesi (#{refund.Id})"
+        };
+        await SendMailAsync(new[] { to }, subject, body);
+    }
+
+    public async Task SendPasswordResetMailAsync(ApplicationUser user, string token)
+    {
+        if (string.IsNullOrWhiteSpace(user.Email))
+            return;
+
+        var body = await _templateRenderer.RenderResetPasswordEmailAsync(user.Email, token);
+        await SendMailAsync(new[] { user.Email }, "Şifre yenileme isteği", body);
+    }
+
+    private List<InlineImage> CollectOrderProductImages(IEnumerable<OrderItem>? orderItems)
+    {
         var linkedImages = new List<InlineImage>();
+        if (orderItems == null)
+            return linkedImages;
 
         var webRoot = _webHostEnvironment.WebRootPath;
         var webRootFull = string.IsNullOrWhiteSpace(webRoot)
             ? string.Empty
             : Path.GetFullPath(webRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
-        foreach (var group in order.OrderItems.GroupBy(x => x.ProductId))
+        if (string.IsNullOrEmpty(webRootFull))
+            return linkedImages;
+
+        foreach (var group in orderItems.GroupBy(x => x.ProductId))
         {
             var item = group.First();
-            if (string.IsNullOrWhiteSpace(item.ProductImage) || string.IsNullOrEmpty(webRootFull))
+            if (string.IsNullOrWhiteSpace(item.ProductImage))
                 continue;
 
             if (item.ProductImage.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
@@ -76,16 +117,7 @@ public class MailService : IMailService
                 mimeType));
         }
 
-        await SendMailAsync(new[] { to }, "Siparişiniz onaylandı", body, linkedImages);
-    }
-
-    public async Task SendPasswordResetMailAsync(ApplicationUser user, string token)
-    {
-        if (string.IsNullOrWhiteSpace(user.Email))
-            return;
-
-        var body = await _templateRenderer.RenderResetPasswordEmailAsync(user.Email, token);
-        await SendMailAsync(new[] { user.Email }, "Şifre yenileme isteği", body);
+        return linkedImages;
     }
 
     private async Task SendMailAsync(string[] tos, string subject, string body, List<InlineImage>? images = null)

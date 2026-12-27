@@ -27,13 +27,13 @@ public class OrderController : Controller
         _logger = logger;
     }
 
-    public async Task<IActionResult> GetList(OrderStatus? orderStatus, int index)
+    public async Task<IActionResult> GetList(OrderStatus? orderStatus, int index = 0, int count = 20)
     {
-        const int maxCount = 12;
-        var orders = await _errorContainer.ExecuteAsync(() => _orderService.GetAllOrdersAsync(orderStatus, index, maxCount));
+        var safeCount = Math.Clamp(count, 1, 50);
+        var orders = await _errorContainer.ExecuteAsync(() => _orderService.GetAllOrdersAsync(orderStatus, index, safeCount));
         var orderCount = await _errorContainer.ExecuteAsync(() => _orderService.GetAllOrdersCountAsync(orderStatus));
         return _errorContainer.IsSuccess
-            ? Ok(new { values = orders!.Select(x => x.ToUserOrderVM()).ToList(), count = orderCount })
+            ? Ok(new { values = orders!.Select(x => x.ToAdminOrderVM()).ToList(), count = orderCount })
             : BadRequest(_errorContainer.Errors);
     }
 
@@ -52,27 +52,38 @@ public class OrderController : Controller
                 _logger.LogWarning(ex, "Order #{OrderId} was accepted, but sending approval email failed.", id);
             }
         }
-        return _errorContainer.IsSuccess ? Ok(order?.ToUserOrderVM()) : BadRequest(_errorContainer.Errors);
+        return _errorContainer.IsSuccess ? Ok(order?.ToAdminOrderVM()) : BadRequest(_errorContainer.Errors);
     }
 
     [HttpPost]
     public async Task<IActionResult> Ignore(int id)
     {
         var order = await _errorContainer.ExecuteAsync(() => _orderService.IgnoreWithRefundAsync(id));
-        return _errorContainer.IsSuccess ? Ok(order?.ToUserOrderVM()) : BadRequest(_errorContainer.Errors);
+        return _errorContainer.IsSuccess ? Ok(order?.ToAdminOrderVM()) : BadRequest(_errorContainer.Errors);
     }
 
     [HttpPost]
     public async Task<IActionResult> SendToCargo(int id, string cargoCode)
     {
         var order = await _errorContainer.ExecuteAsync(() => _orderService.SendToCargoAsync(id, cargoCode));
-        return _errorContainer.IsSuccess ? Ok(order?.ToUserOrderVM()) : BadRequest(_errorContainer.Errors);
+        if (_errorContainer.IsSuccess && order?.User?.Email != null)
+        {
+            try
+            {
+                await _mailService.SendOrderShippedMailAsync(order.User.Email, order);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Order #{OrderId} was marked as shipped, but sending cargo email failed.", id);
+            }
+        }
+        return _errorContainer.IsSuccess ? Ok(order?.ToAdminOrderVM()) : BadRequest(_errorContainer.Errors);
     }
 
     [HttpPost]
     public async Task<IActionResult> Delivered(int id)
     {
         var order = await _errorContainer.ExecuteAsync(() => _orderService.DeliveredAsync(id));
-        return _errorContainer.IsSuccess ? Ok(order?.ToUserOrderVM()) : BadRequest(_errorContainer.Errors);
+        return _errorContainer.IsSuccess ? Ok(order?.ToAdminOrderVM()) : BadRequest(_errorContainer.Errors);
     }
 }

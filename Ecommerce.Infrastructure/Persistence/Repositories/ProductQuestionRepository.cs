@@ -16,31 +16,50 @@ public class ProductQuestionRepository : GenericRepository<ProductQuestion>, IPr
             .Where(q => q.ProductId == productId && q.AnswerText != null && q.AnswerText != "")
             .Include(q => q.User)
             .OrderByDescending(q => q.AnsweredAt ?? q.CreateDate)
+            .Take(50)
             .ToListAsync(cancellationToken);
     }
 
-    public Task<List<ProductQuestion>> GetByUserWithProductAsync(string userId, CancellationToken cancellationToken = default)
+    public async Task<(List<ProductQuestion> Items, int TotalCount)> GetByUserPagedWithProductAsync(
+        string userId,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
     {
-        return Table
-            .Where(q => q.UserId == userId)
+        var baseQuery = Table.Where(q => q.UserId == userId);
+        var totalCount = await baseQuery.CountAsync(cancellationToken);
+
+        var items = await baseQuery
             .Include(q => q.Product)
             .Include(q => q.User)
             .OrderByDescending(q => q.CreateDate)
+            .Skip(Math.Max(0, skip))
+            .Take(Math.Clamp(take, 1, 100))
             .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
     }
 
-    public Task<List<ProductQuestion>> GetAllWithDetailsAsync(bool onlyUnanswered = false, CancellationToken cancellationToken = default)
+    public async Task<(List<ProductQuestion> Items, int TotalCount)> GetAllPagedWithDetailsAsync(
+        bool onlyUnanswered,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
     {
-        IQueryable<ProductQuestion> query = Table
-            .Include(q => q.Product)
-            .Include(q => q.User);
-
+        IQueryable<ProductQuestion> baseQuery = Table;
         if (onlyUnanswered)
-            query = query.Where(q => q.AnswerText == null || q.AnswerText == "");
+            baseQuery = baseQuery.Where(q => q.AnswerText == null || q.AnswerText == "");
 
-        return query
+        var totalCount = await baseQuery.CountAsync(cancellationToken);
+        var items = await baseQuery
+            .Include(q => q.Product)
+            .Include(q => q.User)
             .OrderBy(q => q.AnswerText != null && q.AnswerText != "")
             .ThenByDescending(q => q.CreateDate)
+            .Skip(Math.Max(0, skip))
+            .Take(Math.Clamp(take, 1, 100))
             .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
     }
 }

@@ -24,11 +24,11 @@ public class OrderController : Controller
         _errorContainer = errorContainer;
     }
 
-    public async Task<IActionResult> GetList(int index)
+    public async Task<IActionResult> GetList(int index = 0, int count = 20)
     {
-        const int maxCount = 12;
+        var safeCount = Math.Clamp(count, 1, 50);
         var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
-        var orders = await _errorContainer.ExecuteAsync(() => _orderService.GetUserOrdersAsync(user!, index, maxCount));
+        var orders = await _errorContainer.ExecuteAsync(() => _orderService.GetUserOrdersAsync(user!, index, safeCount));
         var orderCount = await _errorContainer.ExecuteAsync(() => _orderService.GetUserOrderCountAsync(user!));
         return _errorContainer.IsSuccess
             ? Ok(new { values = orders!.Select(x => x.ToUserOrderVM()).ToList(), count = orderCount })

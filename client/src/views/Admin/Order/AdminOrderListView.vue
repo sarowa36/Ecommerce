@@ -18,7 +18,7 @@ import { enumToKeyArray } from '@/helpers/'
 import { orderService } from '@/services'
 import { useUiStore } from '@/stores/uiStore'
 
-const maxCount = 12
+const maxCount = 20
 const uiStore = useUiStore()
 
 const orders = ref<OrderValue[]>([])
@@ -33,7 +33,7 @@ const getSelectedStatus = (): number | null => {
 
 const loadOrders = async () => {
   const status = getSelectedStatus()
-  const response = await orderService.getAdminOrders(status, (page.value - 1) * maxCount)
+  const response = await orderService.getAdminOrders(status, (page.value - 1) * maxCount, maxCount)
   if (response.isSuccess && response.data && Array.isArray(response.data.values)) {
     orders.value = response.data.values.map((el) => new OrderValue(el as any))
     totalPage.value = Math.ceil((response.data.count || 0) / maxCount)

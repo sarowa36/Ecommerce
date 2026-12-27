@@ -19,8 +19,11 @@ public interface IProductRepository : IRepository<Product>
         int? max,
         string? search,
         int page,
-        int pageSize = 24,
+        int pageSize = 20,
+        bool inStockOnly = false,
         CancellationToken cancellationToken = default);
 
+    Task<List<Product>> GetLowStockAsync(int threshold = 5, int take = 15, CancellationToken cancellationToken = default);
     Task<List<Product>> GetByIdsAsync(IEnumerable<int> ids, CancellationToken cancellationToken = default);
+    Task<List<Product>> GetByIdsIgnoringFiltersAsync(IEnumerable<int> ids, CancellationToken cancellationToken = default);
 }

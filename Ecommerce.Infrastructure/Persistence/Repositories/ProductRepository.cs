@@ -25,6 +25,7 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
         {
             "name" => isDesc ? query.OrderByDescending(x => x.Name) : query.OrderBy(x => x.Name),
             "price" => isDesc ? query.OrderByDescending(x => x.Price) : query.OrderBy(x => x.Price),
+            "stock" => isDesc ? query.OrderByDescending(x => x.Stock) : query.OrderBy(x => x.Stock),
             "createdate" => isDesc ? query.OrderByDescending(x => x.CreateDate) : query.OrderBy(x => x.CreateDate),
             "id" => isDesc ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Id),
             _ => query.OrderBy(x => x.Id)
@@ -45,7 +46,8 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
         int? max,
         string? search,
         int page,
-        int pageSize = 24,
+        int pageSize = 20,
+        bool inStockOnly = false,
         CancellationToken cancellationToken = default)
     {
         IQueryable<Product> query = Table;
@@ -58,6 +60,9 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
 
         if (max is > 0)
             query = query.Where(x => x.Price <= max.Value);
+
+        if (inStockOnly)
+            query = query.Where(x => x.Stock > 0);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -87,10 +92,29 @@ public class ProductRepository : GenericRepository<Product>, IProductRepository
         return (items, totalCount);
     }
 
+    public Task<List<Product>> GetLowStockAsync(int threshold = 5, int take = 15, CancellationToken cancellationToken = default)
+    {
+        var safeThreshold = Math.Max(0, threshold);
+        var safeTake = Math.Clamp(take, 1, 50);
+
+        return Table
+            .Where(x => x.Stock <= safeThreshold)
+            .OrderBy(x => x.Stock)
+            .ThenBy(x => x.Id)
+            .Take(safeTake)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<List<Product>> GetByIdsAsync(IEnumerable<int> ids, CancellationToken cancellationToken = default)
     {
         var idList = ids.Distinct().ToList();
         return Table.Where(x => idList.Contains(x.Id)).ToListAsync(cancellationToken);
+    }
+
+    public Task<List<Product>> GetByIdsIgnoringFiltersAsync(IEnumerable<int> ids, CancellationToken cancellationToken = default)
+    {
+        var idList = ids.Distinct().ToList();
+        return Table.IgnoreQueryFilters().Where(x => idList.Contains(x.Id)).ToListAsync(cancellationToken);
     }
 
     private static string EscapeLikePattern(string input) =>

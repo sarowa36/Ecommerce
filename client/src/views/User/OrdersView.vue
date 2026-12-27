@@ -9,7 +9,7 @@ import { orderService } from '@/services'
 import { useUiStore } from '@/stores/uiStore'
 import { router_names } from '@/router'
 
-const maxCount = 12
+const maxCount = 20
 const route = useRoute()
 const uiStore = useUiStore()
 
@@ -23,7 +23,7 @@ const completedOrderId = computed(() => {
 })
 
 const loadOrders = async () => {
-  const res = await orderService.getUserOrders((page.value - 1) * maxCount)
+  const res = await orderService.getUserOrders((page.value - 1) * maxCount, maxCount)
   if (res.isSuccess && res.data && Array.isArray(res.data.values)) {
     orders.value = res.data.values.map((item) => new OrderValue(item as any))
     totalPage.value = Math.ceil((res.data.count || 0) / maxCount)

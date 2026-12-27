@@ -10,11 +10,21 @@ public class ContactMessageRepository : GenericRepository<ContactMessage>, ICont
     {
     }
 
-    public Task<List<ContactMessage>> GetAllOrderedAsync(CancellationToken cancellationToken = default)
+    public async Task<(List<ContactMessage> Items, int TotalCount, int UnreadCount)> GetPagedOrderedAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
     {
-        return Table
+        var totalCount = await Table.CountAsync(cancellationToken);
+        var unreadCount = await Table.CountAsync(x => !x.IsRead, cancellationToken);
+
+        var items = await Table
             .OrderBy(x => x.IsRead)
             .ThenByDescending(x => x.CreateDate)
+            .Skip(Math.Max(0, skip))
+            .Take(Math.Clamp(take, 1, 100))
             .ToListAsync(cancellationToken);
+
+        return (items, totalCount, unreadCount);
     }
 }

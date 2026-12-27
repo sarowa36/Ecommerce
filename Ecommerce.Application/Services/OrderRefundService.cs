@@ -70,6 +70,13 @@ public class OrderRefundService : IOrderRefundService
             item.RefundableQuantity -= model.Items[item.Id];
         }
 
+        var rawItemsTotal = refundItems.Sum(x => model.Items[x.Id] * x.Price);
+        var discountRatio = firstOrder.DiscountAmount > 0m && firstOrder.TotalPrice > 0m
+            ? Math.Clamp((firstOrder.TotalPrice - firstOrder.DiscountAmount) / firstOrder.TotalPrice, 0m, 1m)
+            : 1m;
+        var proportionalRefund = Math.Round(rawItemsTotal * discountRatio, 2, MidpointRounding.AwayFromZero);
+        var safeRefundAmount = Math.Min(firstOrder.PaidPrice, Math.Max(0.01m, proportionalRefund));
+
         var refundOrder = new OrderRefund
         {
             OrderRefundOrderItems = refundItems
@@ -79,7 +86,7 @@ public class OrderRefundService : IOrderRefundService
                     ItemQuantity = model.Items[x.Id]
                 })
                 .ToList(),
-            TotalRefundAmount = refundItems.Sum(x => model.Items[x.Id] * x.Price),
+            TotalRefundAmount = safeRefundAmount,
             UserId = userId,
             UserMessage = model.Message,
             OrderRefundStatus = OrderRefundStatus.WaitingApprove,
@@ -105,9 +112,21 @@ public class OrderRefundService : IOrderRefundService
         return await _orderRefundRepository.GetUserRefundsWithItemsAsync(userId, index, count);
     }
 
+    public async Task<int> GetUserRefundsCountAsync(string userId)
+    {
+        return await _orderRefundRepository.CountAsync(x => x.UserId == userId);
+    }
+
     public async Task<List<OrderRefund>> GetAllRefundsAsync(OrderRefundStatus? status = null, int? index = null, int? count = null)
     {
         return await _orderRefundRepository.GetAllRefundsWithItemsAsync(status, index, count);
+    }
+
+    public async Task<int> GetAllRefundsCountAsync(OrderRefundStatus? status = null)
+    {
+        return status.HasValue
+            ? await _orderRefundRepository.CountAsync(x => x.OrderRefundStatus == status.Value)
+            : await _orderRefundRepository.CountAsync();
     }
 
     public async Task<OrderRefund?> GetOrderRefundAsync(int id)
@@ -145,7 +164,7 @@ public class OrderRefundService : IOrderRefundService
         await _unitOfWork.SaveChangesAsync();
     }
 
-    public async Task IgnoreRefundAsync(int id)
+    public async Task<OrderRefund?> IgnoreRefundAsync(int id)
     {
         var orderRefund = await _orderRefundRepository.GetByIdWithItemsAsync(id);
         if (orderRefund == null ||
@@ -153,7 +172,7 @@ public class OrderRefundService : IOrderRefundService
              && orderRefund.OrderRefundStatus != OrderRefundStatus.WaitingApprove))
         {
             _errorContainer.AddModelOnlyError("Order Refund not found");
-            return;
+            return null;
         }
 
         foreach (var relation in orderRefund.OrderRefundOrderItems)
@@ -165,26 +184,27 @@ public class OrderRefundService : IOrderRefundService
         orderRefund.OrderRefundStatus = OrderRefundStatus.Ignored;
         _orderRefundRepository.Update(orderRefund);
         await _unitOfWork.SaveChangesAsync();
+        return orderRefund;
     }
 
-    public async Task ApproveRefundAsync(int id, string cargoCode)
+    public async Task<OrderRefund?> ApproveRefundAsync(int id, string cargoCode)
     {
-        var orderRefund = await _orderRefundRepository.FirstOrDefaultAsync(
-            x => x.Id == id && x.OrderRefundStatus == OrderRefundStatus.WaitingApprove);
+        var orderRefund = await _orderRefundRepository.GetByIdWithItemsAsync(id);
 
-        if (orderRefund == null)
+        if (orderRefund == null || orderRefund.OrderRefundStatus != OrderRefundStatus.WaitingApprove)
         {
             _errorContainer.AddModelOnlyError("Order Refund not found");
-            return;
+            return null;
         }
 
         orderRefund.OrderRefundStatus = OrderRefundStatus.ApprovedAndWaitingDelivery;
-        orderRefund.CargoCode = cargoCode;
+        orderRefund.CargoCode = cargoCode.Trim();
         _orderRefundRepository.Update(orderRefund);
         await _unitOfWork.SaveChangesAsync();
+        return orderRefund;
     }
 
-    public async Task AcceptRefundWithPaymentAsync(int id)
+    public async Task<OrderRefund?> AcceptRefundWithPaymentAsync(int id)
     {
         await _unitOfWork.BeginTransactionAsync();
         try
@@ -194,21 +214,21 @@ public class OrderRefundService : IOrderRefundService
             {
                 _errorContainer.AddModelOnlyError("Order Refund not exist");
                 await _unitOfWork.RollbackTransactionAsync();
-                return;
+                return null;
             }
 
             if (orderRefund.OrderRefundStatus != OrderRefundStatus.ApprovedAndWaitingDelivery)
             {
                 _errorContainer.AddModelOnlyError("Only approved refunds waiting delivery can be accepted.");
                 await _unitOfWork.RollbackTransactionAsync();
-                return;
+                return null;
             }
 
             var paymentResult = await _paymentService.RefundOrderAsync(orderRefund);
             if (!_errorContainer.IsSuccess || !paymentResult.IsSuccess)
             {
                 await _unitOfWork.RollbackTransactionAsync();
-                return;
+                return null;
             }
 
             orderRefund.OrderRefundStatus = OrderRefundStatus.Accepted;
@@ -226,11 +246,13 @@ public class OrderRefundService : IOrderRefundService
             await _unitOfWork.SaveChangesAsync();
 
             await _unitOfWork.CommitTransactionAsync();
+            return orderRefund;
         }
         catch (Exception ex) when (ex.GetType().Name == "DbUpdateConcurrencyException")
         {
             await _unitOfWork.RollbackTransactionAsync();
             _errorContainer.AddModelOnlyError("This refund was already processed by another request.");
+            return null;
         }
         catch
         {

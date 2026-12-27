@@ -19,12 +19,17 @@ class CartItem {
   productImage: string = ''
   productName: string = ''
   productPrice: number = 0
+  compareAtPrice: number | null = null
   quantity: number = 0
+  availableStock: number = 99
   variation: Array<SelectedVariation> = []
 
   constructor(p?: Partial<CartItemDto>) {
     if (p) {
       Object.assign(this, p)
+      if (typeof p.availableStock !== 'number') {
+        this.availableStock = 99
+      }
       const rawVariations = p.variation ?? p.selectedVariation ?? []
       this.variation = rawVariations.map((v) => new SelectedVariation(v))
     }

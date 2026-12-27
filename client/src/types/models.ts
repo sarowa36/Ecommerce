@@ -1,4 +1,4 @@
-import type { ProductVariation, SelectedProductVariation } from './common'
+import type { ProductVariation, ProductVariantStock, SelectedProductVariation } from './common'
 
 export interface UserInfo {
   name: string
@@ -19,17 +19,32 @@ export interface ProductListItem {
   id: string
   name: string
   price: number
+  compareAtPrice?: number | null
+  stock?: number
   image: string | null
   rating?: number
   reviewCount?: number
+}
+
+export interface LowStockProductDto {
+  id: number
+  name: string
+  price: number
+  stock: number
+  image: string | null
+  variantCount: number
+  outOfStockVariantCount: number
 }
 
 export interface ProductDetail {
   id: string
   name: string
   price: number
+  compareAtPrice?: number | null
+  stock: number
   images: string[]
   variation: ProductVariation[] | null
+  variantStocks?: ProductVariantStock[] | null
   categoryId: number | null
   description: string
   rating?: number
@@ -41,9 +56,12 @@ export interface ProductUpdateDetail {
   name: string
   description: string
   price: number
+  compareAtPrice?: number | null
+  stock: number
   categoryId: number | null
   images: string[]
   variation: ProductVariation[] | null
+  variantStocks?: ProductVariantStock[] | null
 }
 
 export interface CartItemDto {
@@ -52,7 +70,9 @@ export interface CartItemDto {
   productImage: string
   productName: string
   productPrice: number
+  compareAtPrice?: number | null
   quantity: number
+  availableStock?: number
   variation: SelectedProductVariation[]
   selectedVariation?: SelectedProductVariation[]
 }
@@ -70,6 +90,8 @@ export interface CustomerSaveItemProduct {
   id: number
   name: string
   price?: number
+  compareAtPrice?: number | null
+  stock?: number
   images: string[]
 }
 
@@ -100,7 +122,9 @@ export interface OrderDto {
   id: number
   orderItems: OrderItemDto[]
   totalPrice: number
+  shippingFee?: number
   discount: number
+  couponCode?: string | null
   paidPrice: number
   cargoCode: string | null
   orderStatus: number
@@ -109,6 +133,54 @@ export interface OrderDto {
   address: AddressDto | null
   targetName: string
   targetPhone: string
+  customerName?: string | null
+  customerEmail?: string | null
+  paymentId?: string | null
+  paymentFailureReason?: string | null
+  paymentErrorCode?: string | null
+  paymentErrorGroup?: string | null
+}
+
+export enum CouponDiscountType {
+  Percentage = 0,
+  FixedAmount = 1
+}
+
+export interface CouponDto {
+  id: number
+  code: string
+  discountType: CouponDiscountType
+  discountValue: number
+  minimumOrderAmount: number | null
+  maxDiscountAmount: number | null
+  usageLimit: number | null
+  usedCount: number
+  expiresAt: string | null
+  isActive: boolean
+  isExhausted?: boolean
+  exhaustedReason?: string | null
+  createDate: string
+}
+
+export interface CouponPagedListDto {
+  values: CouponDto[]
+  count: number
+  activeCount: number
+  exhaustedCount: number
+}
+
+export interface PricingConfigDto {
+  standardShippingFee: number
+  freeShippingThreshold: number
+}
+
+export interface CouponCalculationDto {
+  code: string
+  discountType: CouponDiscountType
+  discountValue: number
+  discountAmount: number
+  shippingFee: number
+  finalTotal: number
 }
 
 export interface ProductReviewDto {
@@ -161,4 +233,10 @@ export interface ContactMessageDto {
   message: string
   isRead: boolean
   createDate: string
+}
+
+export interface ContactPagedListDto {
+  values: ContactMessageDto[]
+  count: number
+  unreadCount: number
 }

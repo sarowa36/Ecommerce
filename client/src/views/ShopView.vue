@@ -22,10 +22,19 @@ const route = useRoute()
 const router = useRouter()
 const categoryStore = useCategoryStore()
 
+const shopPageSize = 20
 const products = ref<ProductComponentValue[]>([])
 const recursiveItemValues = ref<RecursiveItemValue[]>([])
 const totalPage = ref(1)
 const showMobileFilters = ref(false)
+
+const activeCategoryId = computed(() => Number(route.params.category) || 0)
+
+const allCategoriesLink = computed(() => {
+  const nextQuery = { ...route.query }
+  delete nextQuery.page
+  return { name: router_names.shop, query: nextQuery }
+})
 
 const activeFilterCount = computed(() => {
   let count = 0
@@ -33,8 +42,23 @@ const activeFilterCount = computed(() => {
   if (route.query.search) count++
   if (route.query.min || route.query.max) count++
   if (route.query.sort && Number(route.query.sort) !== 0) count++
+  if (route.query.inStock === '1') count++
   return count
 })
+
+const inStockOnly = computed(() => route.query.inStock === '1')
+
+const toggleInStockOnly = (e: Event) => {
+  const checked = (e.currentTarget as HTMLInputElement).checked
+  showMobileFilters.value = false
+  router.push({
+    query: {
+      ...route.query,
+      inStock: checked ? '1' : undefined,
+      page: 1
+    }
+  })
+}
 
 const clearFilters = () => {
   showMobileFilters.value = false
@@ -73,21 +97,35 @@ const getProductList = async () => {
     min: route.query.min as string | undefined,
     max: route.query.max as string | undefined,
     search: route.query.search as string | undefined,
-    page: route.query.page ? Number(route.query.page) : 1
+    page: route.query.page ? Number(route.query.page) : 1,
+    inStockOnly: route.query.inStock === '1'
   })
 
   if (res.isSuccess && res.data) {
-    totalPage.value = Math.max(1, Math.ceil((res.data.count ?? 0) / 24))
+    totalPage.value = Math.max(1, Math.ceil((res.data.count ?? 0) / shopPageSize))
     products.value = (res.data.values ?? []).map((element) => new ProductComponentValue(element as any))
   }
 }
 
 const buildCategoryTree = () => {
+  const expandedIds = new Set<number>()
+  const collectExpanded = (items: RecursiveItemValue[]) => {
+    for (const item of items) {
+      if (item.showChildrens) expandedIds.add(item.id)
+      if (item.childrens?.length) collectExpanded(item.childrens)
+    }
+  }
+  collectExpanded(recursiveItemValues.value)
+
+  const preservedQuery = { ...route.query }
+  delete preservedQuery.page
+
   const toTreeItem = (val: any): RecursiveItemValue =>
     new RecursiveItemValue({
       id: val.id,
       name: val.name,
-      link: { name: router_names.shop, params: { category: val.id } },
+      link: { name: router_names.shop, params: { category: val.id }, query: preservedQuery },
+      showChildrens: expandedIds.has(val.id),
       childrens: val.childrens?.length ? val.childrens.map(toTreeItem) : []
     })
 
@@ -131,6 +169,14 @@ onMounted(async () => {
 })
 
 watch(
+  () => [categoryStore.values, route.query] as const,
+  () => {
+    buildCategoryTree()
+  },
+  { deep: true }
+)
+
+watch(
   () => [route.params.category, route.query],
   () => {
     showMobileFilters.value = false
@@ -167,7 +213,27 @@ watch(
       <div class="col-md-3" :class="showMobileFilters ? 'd-block mb-4' : 'd-none d-md-block'">
         <div class="shop_filter_panel">
           <SearchFilter :defaultValue="(route.query.search as string) || ''" @on-search="paramSearch" />
-          <RecursiveTreeFilter v-model="recursiveItemValues" title="Categories" />
+          <div class="theme_border bg-white p-3 mb-3 d-flex justify-content-between align-items-center">
+            <label class="form-check-label fw-medium text_theme mb-0" for="inStockSwitch">
+              In Stock Only
+            </label>
+            <div class="form-check form-switch m-0">
+              <input
+                id="inStockSwitch"
+                class="form-check-input"
+                type="checkbox"
+                role="switch"
+                :checked="inStockOnly"
+                @change="toggleInStockOnly"
+              />
+            </div>
+          </div>
+          <RecursiveTreeFilter
+            v-model="recursiveItemValues"
+            title="Categories"
+            :activeCategoryId="activeCategoryId"
+            :allCategoriesLink="allCategoriesLink"
+          />
           <NumberRangeFilter
             :defaultMin="route.query.min ? parseInt(String(route.query.min)) : undefined"
             :defaultMax="route.query.max ? parseInt(String(route.query.max)) : undefined"

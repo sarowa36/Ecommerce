@@ -5,6 +5,7 @@ public class StartPaymentDTO
     public int SelectedAddressId { get; set; }
     public string TargetName { get; set; } = string.Empty;
     public string TargetPhone { get; set; } = string.Empty;
+    public string? CouponCode { get; set; }
 }
 
 public class IyziWebhookDTO
@@ -16,4 +17,5 @@ public class IyziWebhookDTO
     public string IyziEventType { get; set; } = string.Empty;
     public string IyziEventTime { get; set; } = string.Empty;
     public string IyziPaymentId { get; set; } = string.Empty;
+    public string? PaymentConversationId { get; set; }
 }

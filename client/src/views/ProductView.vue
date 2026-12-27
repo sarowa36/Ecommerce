@@ -39,10 +39,80 @@ const product = ref<ProductDetail>({
   name: '',
   description: '',
   price: 0,
+  compareAtPrice: null,
+  stock: 20,
   categoryId: null,
   variation: [],
+  variantStocks: null,
   rating: 0,
   reviewCount: 0
+})
+
+const buildVariantKey = (selections: Record<string, string>) =>
+  Object.entries(selections)
+    .filter(([k, v]) => k && v)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${k.trim()}:${v.trim()}`)
+    .join('|')
+
+const activeVariations = computed(() =>
+  (product.value.variation || []).filter((v) => v.id && v.value && v.value.length > 0)
+)
+
+const discountPercentage = computed(() => {
+  const sale = Number(product.value.price)
+  const orig = Number(product.value.compareAtPrice ?? 0)
+  if (!Number.isFinite(sale) || !Number.isFinite(orig) || sale <= 0 || orig <= sale) return 0
+  return Math.round(((orig - sale) / orig) * 100)
+})
+
+const selectedAvailableStock = computed(() => {
+  const totalStock = Math.max(0, Number(product.value.stock ?? 0))
+  const vStocks = product.value.variantStocks
+  if (activeVariations.value.length === 0 || !Array.isArray(vStocks) || vStocks.length === 0) {
+    return totalStock
+  }
+
+  const chosenEntries = Object.entries(selectedVariation.value).filter(([, val]) => Boolean(val))
+  if (chosenEntries.length === 0) return totalStock
+
+  if (chosenEntries.length === activeVariations.value.length) {
+    const key = buildVariantKey(selectedVariation.value)
+    const found = vStocks.find((vs) => vs.key === key || buildVariantKey(vs.selections || {}) === key)
+    return found ? Math.max(0, found.stock) : 0
+  }
+
+  // Partial selection: sum matching combinations so customer immediately sees remaining stock for their partial pick.
+  return vStocks
+    .filter((vs) => chosenEntries.every(([k, val]) => vs.selections?.[k] === val))
+    .reduce((sum, vs) => sum + Math.max(0, vs.stock), 0)
+})
+
+const isOptionOutOfStock = (variationId: string, optionValue: string) => {
+  const vStocks = product.value.variantStocks
+  if (!Array.isArray(vStocks) || vStocks.length === 0) {
+    return (product.value.stock ?? 0) <= 0
+  }
+
+  const otherSelections = Object.entries(selectedVariation.value).filter(
+    ([k, val]) => k !== variationId && Boolean(val)
+  )
+
+  const matching = vStocks.filter(
+    (vs) =>
+      vs.selections?.[variationId] === optionValue &&
+      otherSelections.every(([k, val]) => vs.selections?.[k] === val)
+  )
+
+  return matching.length > 0 && matching.every((vs) => (vs.stock ?? 0) <= 0)
+}
+
+watch(selectedAvailableStock, (avail) => {
+  if (avail > 0 && productCartCount.value > avail) {
+    productCartCount.value = avail
+  } else if (avail === 0) {
+    productCartCount.value = 1
+  }
 })
 const bestSellers = ref<ProductComponentValue[]>([])
 const savedLists = ref<CustomerSave[]>([])
@@ -285,7 +355,29 @@ watch(() => route.params.id, loadAll)
       </div>
       <div class="col-lg-6 product_description mt-4 mt-lg-0">
         <h3 class="theme_heading">{{ product.name }}</h3>
-        <h4 class="text_theme fw-semibold">${{ product.price }}</h4>
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <h4 class="text_theme fw-semibold mb-0">${{ product.price }}</h4>
+          <del v-if="discountPercentage > 0" class="text-muted fs-5">${{ product.compareAtPrice }}</del>
+          <span v-if="discountPercentage > 0" class="theme_badge_solid">Save {{ discountPercentage }}%</span>
+        </div>
+
+        <div class="mt-2">
+          <span
+            v-if="selectedAvailableStock <= 0"
+            class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1"
+          >
+            <FontAwesomeIcon icon="circle-exclamation" class="me-1" />Out of Stock
+          </span>
+          <span
+            v-else-if="selectedAvailableStock <= 5"
+            class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1"
+          >
+            <FontAwesomeIcon icon="triangle-exclamation" class="me-1" />Only {{ selectedAvailableStock }} left in stock
+          </span>
+          <span v-else class="theme_badge">
+            <FontAwesomeIcon icon="check" class="me-1" />In Stock ({{ selectedAvailableStock }} available)
+          </span>
+        </div>
 
         <div class="d-flex align-items-center gap-2 my-2">
           <v-rating
@@ -303,7 +395,7 @@ watch(() => route.params.id, loadAll)
         </div>
 
         <div
-          v-for="(variation, index) in (product.variation || []).filter((v) => v.id && v.value && v.value.length > 0)"
+          v-for="(variation, index) in activeVariations"
           :key="variation.id || index"
           class="mt-3"
         >
@@ -314,16 +406,33 @@ watch(() => route.params.id, loadAll)
             selected-class="variation_chip_active"
             column
           >
-            <v-chip v-for="tag in variation.value" :key="tag" :value="tag" variant="outlined" label>
+            <v-chip
+              v-for="tag in variation.value"
+              :key="tag"
+              :value="tag"
+              variant="outlined"
+              label
+              :class="{ 'text-decoration-line-through opacity-75': isOptionOutOfStock(variation.id, tag) }"
+            >
               {{ tag }}
+              <span v-if="isOptionOutOfStock(variation.id, tag)" class="ms-1 small">(Out)</span>
             </v-chip>
           </v-chip-group>
         </div>
 
         <div class="product_cart_section mt-3">
-          <QuantityCounterComponent v-model="productCartCount" />
-          <button type="button" class="btn btn-primary product_add_cart_btn" :disabled="uiStore.isLoading" @click="addToCart">
-            <FontAwesomeIcon icon="cart-shopping" class="me-2" />Add to Cart
+          <QuantityCounterComponent
+            v-model="productCartCount"
+            :max="Math.max(1, Math.min(99, selectedAvailableStock))"
+          />
+          <button
+            type="button"
+            class="btn btn-primary product_add_cart_btn"
+            :disabled="uiStore.isLoading || selectedAvailableStock <= 0"
+            @click="addToCart"
+          >
+            <FontAwesomeIcon icon="cart-shopping" class="me-2" />
+            {{ selectedAvailableStock <= 0 ? 'Out of Stock' : 'Add to Cart' }}
           </button>
         </div>
 

@@ -52,6 +52,7 @@ public class OrderRefundRepository : GenericRepository<OrderRefund>, IOrderRefun
     {
         return Table
             .Include(x => x.Order)
+            .Include(x => x.User)
             .Include(x => x.OrderRefundOrderItems)
                 .ThenInclude(x => x.OrderItem)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -60,6 +61,7 @@ public class OrderRefundRepository : GenericRepository<OrderRefund>, IOrderRefun
     public Task<OrderRefund?> GetByIdWithItemsAsync(int id, string? userId = null, CancellationToken cancellationToken = default)
     {
         IQueryable<OrderRefund> query = Table
+            .Include(x => x.User)
             .Include(x => x.OrderRefundOrderItems)
                 .ThenInclude(x => x.OrderItem);
 

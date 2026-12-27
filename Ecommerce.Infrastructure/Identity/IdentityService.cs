@@ -9,6 +9,10 @@ namespace Ecommerce.Infrastructure.Identity;
 
 public class IdentityService : IIdentityService
 {
+    private static readonly PasswordHasher<ApplicationUser> DummyHasher = new();
+    private static readonly ApplicationUser DummyUser = new() { UserName = "dummy@invalid.local" };
+    private static readonly string DummyPasswordHash = DummyHasher.HashPassword(DummyUser, "DummyTimingGuard!2026");
+
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IHttpContextAccessor _httpContextAccessor;
@@ -43,24 +47,62 @@ public class IdentityService : IIdentityService
         _errorContainer.BindError(result.ToErrorModel());
     }
 
-    public async Task LoginAsync(string usernameOrEmail, string password)
+    public async Task<ApplicationUser?> LoginWithCredentialsAsync(string emailOrUsername, string password)
     {
-        var user = await _userManager.FindByNameAsync(usernameOrEmail)
-                   ?? await _userManager.FindByEmailAsync(usernameOrEmail);
-
+        var user = await FindUserSilentlyAsync(emailOrUsername);
         if (user == null)
         {
-            _errorContainer.AddModelOnlyError("User Not Found");
-            return;
+            // Mitigate timing-based account enumeration when user does not exist.
+            DummyHasher.VerifyHashedPassword(DummyUser, DummyPasswordHash, password ?? string.Empty);
+            _errorContainer.AddModelOnlyError("Email or password is invalid.");
+            return null;
         }
 
         await LoginAsync(user, password);
+        return _errorContainer.IsSuccess ? user : null;
+    }
+
+    public async Task LoginAsync(string usernameOrEmail, string password)
+    {
+        await LoginWithCredentialsAsync(usernameOrEmail, password);
     }
 
     public async Task LoginAsync(ApplicationUser user, string password)
     {
-        var result = await _signInManager.PasswordSignInAsync(user, password, isPersistent: true, lockoutOnFailure: false);
-        _errorContainer.BindError(result.ToErrorModel());
+        if (await _userManager.IsLockedOutAsync(user))
+        {
+            _errorContainer.AddModelOnlyError("Your account is temporarily locked out. Please try again later.");
+            return;
+        }
+
+        // Verify password BEFORE revealing email confirmation state to prevent unauthenticated account enumeration.
+        var passwordValid = await _userManager.CheckPasswordAsync(user, password);
+        if (!passwordValid)
+        {
+            if (_userManager.SupportsUserLockout && await _userManager.GetLockoutEnabledAsync(user))
+            {
+                await _userManager.AccessFailedAsync(user);
+                if (await _userManager.IsLockedOutAsync(user))
+                {
+                    _errorContainer.AddModelOnlyError("Your account is temporarily locked out. Please try again later.");
+                    return;
+                }
+            }
+
+            _errorContainer.AddModelOnlyError("Email or password is invalid.");
+            return;
+        }
+
+        if (_userManager.SupportsUserLockout)
+            await _userManager.ResetAccessFailedCountAsync(user);
+
+        if (_userManager.Options.SignIn.RequireConfirmedEmail && !await _userManager.IsEmailConfirmedAsync(user))
+        {
+            _errorContainer.AddModelOnlyError("Please confirm your email address before signing in.");
+            return;
+        }
+
+        await _signInManager.SignInAsync(user, isPersistent: true);
     }
 
     public Task LoginAsync(ApplicationUser user)
@@ -121,21 +163,22 @@ public class IdentityService : IIdentityService
 
     public async Task<ApplicationUser?> GetUserAsync(string usernameOrEmail)
     {
-        if (string.IsNullOrWhiteSpace(usernameOrEmail))
-        {
-            _errorContainer.AddModelOnlyError("User Not Found");
-            return null;
-        }
-
-        var key = usernameOrEmail.Trim();
-        var user = await _userManager.FindByIdAsync(key)
-                   ?? await _userManager.FindByNameAsync(key)
-                   ?? await _userManager.FindByEmailAsync(key);
-
+        var user = await FindUserSilentlyAsync(usernameOrEmail);
         if (user == null)
             _errorContainer.AddModelOnlyError("User Not Found");
 
         return user;
+    }
+
+    public async Task<ApplicationUser?> FindUserSilentlyAsync(string usernameOrEmailOrId)
+    {
+        if (string.IsNullOrWhiteSpace(usernameOrEmailOrId))
+            return null;
+
+        var key = usernameOrEmailOrId.Trim();
+        return await _userManager.FindByIdAsync(key)
+               ?? await _userManager.FindByNameAsync(key)
+               ?? await _userManager.FindByEmailAsync(key);
     }
 
     public Task LogoutAsync()

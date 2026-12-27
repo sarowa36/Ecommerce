@@ -34,16 +34,32 @@ public class ProductQuestionService : IProductQuestionService
         return items.Select(x => x.ToVM()).ToList();
     }
 
-    public async Task<List<UserProductQuestionVM>> GetUserQuestionsAsync(string userId)
+    public async Task<(List<UserProductQuestionVM> Values, int TotalCount)> GetUserQuestionsPagedAsync(
+        string userId,
+        int page = 1,
+        int pageSize = 20)
     {
-        var items = await _questionRepository.GetByUserWithProductAsync(userId);
-        return items.Select(x => x.ToUserVM()).ToList();
+        var safePage = Math.Max(1, page);
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+        var (items, totalCount) = await _questionRepository.GetByUserPagedWithProductAsync(
+            userId,
+            (safePage - 1) * safeSize,
+            safeSize);
+        return (items.Select(x => x.ToUserVM()).ToList(), totalCount);
     }
 
-    public async Task<List<AdminProductQuestionVM>> GetAdminQuestionsAsync(bool onlyUnanswered = false)
+    public async Task<(List<AdminProductQuestionVM> Values, int TotalCount)> GetAdminQuestionsPagedAsync(
+        bool onlyUnanswered = false,
+        int page = 1,
+        int pageSize = 20)
     {
-        var items = await _questionRepository.GetAllWithDetailsAsync(onlyUnanswered);
-        return items.Select(x => x.ToAdminVM()).ToList();
+        var safePage = Math.Max(1, page);
+        var safeSize = Math.Clamp(pageSize, 1, 100);
+        var (items, totalCount) = await _questionRepository.GetAllPagedWithDetailsAsync(
+            onlyUnanswered,
+            (safePage - 1) * safeSize,
+            safeSize);
+        return (items.Select(x => x.ToAdminVM()).ToList(), totalCount);
     }
 
     public async Task AskAsync(string userId, CreateProductQuestionDTO model)

@@ -5,15 +5,36 @@ import type { App } from 'vue'
 import type { Pinia } from 'pinia'
 import { useUiStore } from '@/stores/uiStore'
 
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined' || !document.cookie) return null
+  const prefix = `${encodeURIComponent(name)}=`
+  for (const rawPart of document.cookie.split(';')) {
+    const part = rawPart.trim()
+    if (part.startsWith(prefix)) {
+      return decodeURIComponent(part.slice(prefix.length))
+    }
+  }
+  return null
+}
+
 export default function setupAxios(app: App<Element>, pinia: Pinia) {
   const uiStore = useUiStore(pinia)
 
   axios.defaults.baseURL = location.origin + '/api/'
+  axios.defaults.xsrfCookieName = 'XSRF-TOKEN'
+  axios.defaults.xsrfHeaderName = 'X-XSRF-TOKEN'
   axios.defaults.validateStatus = (status) => status >= 200 && status <= 600
 
   axios.interceptors.request.use(
     (request) => {
       request.id = Guid.create().toString()
+      const method = (request.method || 'get').toLowerCase()
+      if (method !== 'get' && method !== 'head' && method !== 'options') {
+        const xsrfToken = readCookie('XSRF-TOKEN')
+        if (xsrfToken && request.headers) {
+          request.headers['X-XSRF-TOKEN'] = xsrfToken
+        }
+      }
       uiStore.startRequest(request.id)
       return request
     },
@@ -24,7 +45,22 @@ export default function setupAxios(app: App<Element>, pinia: Pinia) {
   )
 
   axios.interceptors.response.use(
-    (response) => {
+    async (response) => {
+      const cfg = response.config as any
+      if (
+        response.status === 400 &&
+        response.data?.antiforgeryRequired === true &&
+        cfg &&
+        !cfg._xsrfRetried
+      ) {
+        uiStore.finishRequest(cfg.id)
+        cfg._xsrfRetried = true
+        if (!readCookie('XSRF-TOKEN')) {
+          await axios.get('Identity/CsrfToken')
+        }
+        return axios.request(cfg)
+      }
+
       const toast = useToast()
       const serverErrorGroup = response.status >= 500
       const requestErrorGroup = response.status >= 400 && response.status < 500

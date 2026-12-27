@@ -45,10 +45,16 @@ public class ProductController : Controller
         }
     }
 
-    public async Task<IActionResult> GetList(int page = 1, int itemsPerPage = 10, string? sortKey = null, string? sortOrder = null)
+    public async Task<IActionResult> GetList(int page = 1, int itemsPerPage = 20, string? sortKey = null, string? sortOrder = null)
     {
         var (values, totalCount) = await _productService.GetAdminListAsync(page, itemsPerPage, sortKey, sortOrder);
         return Ok(new { values, totalCount });
+    }
+
+    public async Task<IActionResult> LowStock(int threshold = 5, int take = 15)
+    {
+        var values = await _productService.GetLowStockAsync(threshold, take);
+        return Ok(values);
     }
 
     public async Task<IActionResult> Update(int id)

@@ -2,14 +2,14 @@ import axios from 'axios'
 import type { AddressDto, OrderDto, PagedList } from '@/types'
 
 export const orderService = {
-  getUserOrders(index: number) {
-    return axios.get<PagedList<OrderDto>>('User/Order/GetList', { params: { index } })
+  getUserOrders(index: number, count = 20) {
+    return axios.get<PagedList<OrderDto>>('User/Order/GetList', { params: { index, count } })
   },
   cancelUserOrder(orderId: number) {
     return axios.postForm('User/Order/Cancel', { orderId })
   },
-  getAdminOrders(orderStatus: number | null, index: number) {
-    return axios.get<PagedList<OrderDto>>('Admin/Order/GetList', { params: { orderStatus, index } })
+  getAdminOrders(orderStatus: number | null, index: number, count = 20) {
+    return axios.get<PagedList<OrderDto>>('Admin/Order/GetList', { params: { orderStatus, index, count } })
   },
   acceptOrder(id: number) {
     return axios.postForm<OrderDto>('Admin/Order/Accept', { id })
@@ -41,8 +41,8 @@ export const addressService = {
 }
 
 export const orderRefundService = {
-  getUserRefunds() {
-    return axios.get('User/OrderRefund/GetList')
+  getUserRefunds(page = 1, pageSize = 20) {
+    return axios.get<PagedList<any>>('User/OrderRefund/GetList', { params: { page, pageSize } })
   },
   createRefund(items: Record<number, number>, message: string) {
     const formData = new FormData()
@@ -55,8 +55,8 @@ export const orderRefundService = {
   cancelRefund(id: number) {
     return axios.postForm('User/OrderRefund/CancelRefund', { id })
   },
-  getAdminRefunds() {
-    return axios.get('Admin/OrderRefund/GetList')
+  getAdminRefunds(page = 1, pageSize = 20, status?: number | null) {
+    return axios.get<PagedList<any>>('Admin/OrderRefund/GetList', { params: { status, page, pageSize } })
   },
   approveRefund(id: number, cargoCode: string) {
     return axios.postForm('Admin/OrderRefund/Approve', { id, cargoCode })
@@ -73,7 +73,12 @@ export const orderRefundService = {
 }
 
 export const paymentService = {
-  startPayment(payload: { selectedAddressId: number | null; targetName: string | null; targetPhone: string | null }) {
+  startPayment(payload: {
+    selectedAddressId: number | null
+    targetName: string | null
+    targetPhone: string | null
+    couponCode?: string | null
+  }) {
     return axios.postForm<{ redirect: string }>('User/Payment/StartPayment', payload)
   }
 }

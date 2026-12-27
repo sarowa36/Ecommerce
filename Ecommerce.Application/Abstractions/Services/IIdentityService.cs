@@ -8,6 +8,7 @@ public interface IIdentityService
     Task CreateUserAsync(ApplicationUser user, string password);
     Task<string> CreateEmailConfirmationTokenAsync(ApplicationUser user);
     Task ConfirmEmailAsync(ApplicationUser user, string token);
+    Task<ApplicationUser?> LoginWithCredentialsAsync(string emailOrUsername, string password);
     Task LoginAsync(string usernameOrEmail, string password);
     Task LoginAsync(ApplicationUser user, string password);
     Task LoginAsync(ApplicationUser user);
@@ -17,5 +18,6 @@ public interface IIdentityService
     Task UpdateProfileAsync(ApplicationUser user, UpdateProfileDTO model);
     Task<ApplicationUser?> GetCurrentUserAsync();
     Task<ApplicationUser?> GetUserAsync(string usernameOrEmail);
+    Task<ApplicationUser?> FindUserSilentlyAsync(string usernameOrEmailOrId);
     Task LogoutAsync();
 }

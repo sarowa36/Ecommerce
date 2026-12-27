@@ -44,6 +44,7 @@ public class OrderRepository : GenericRepository<Order>, IOrderRepository
     {
         IQueryable<Order> query = Table
             .Include(x => x.OrderItems)
+            .Include(x => x.User)
             .OrderByDescending(x => x.CreateDate);
 
         if (orderStatus != null)

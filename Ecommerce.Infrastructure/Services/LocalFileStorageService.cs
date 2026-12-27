@@ -7,6 +7,9 @@ namespace Ecommerce.Infrastructure.Services;
 
 public class LocalFileStorageService : IFileStorageService
 {
+    private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5 MB
+    private const int MaxSourcePixelDimension = 6000;
+    private const long MaxSourceTotalPixels = 25_000_000; // 25 MP decompression bomb ceiling
     private const int MaxImageWidth = 1920;
     private const int MaxImageHeight = 1080;
 
@@ -29,6 +32,7 @@ public class LocalFileStorageService : IFileStorageService
     {
         if (file.Content == null
             || file.Length <= 2
+            || file.Length > MaxFileSizeBytes
             || string.IsNullOrWhiteSpace(file.FileName)
             || string.IsNullOrWhiteSpace(relativeFolder)
             || string.IsNullOrWhiteSpace(_webHostEnvironment.WebRootPath))
@@ -72,9 +76,39 @@ public class LocalFileStorageService : IFileStorageService
     private static async Task<bool> SaveVerifiedImageWithMaxBoundsAsync(Stream source, string physicalPath, string ext)
     {
         using var buffer = new MemoryStream();
-        await source.CopyToAsync(buffer);
+        var chunk = new byte[16 * 1024];
+        long totalRead = 0;
+        int bytesRead;
+
+        while ((bytesRead = await source.ReadAsync(chunk.AsMemory(0, chunk.Length))) > 0)
+        {
+            totalRead += bytesRead;
+            if (totalRead > MaxFileSizeBytes)
+                return false;
+
+            buffer.Write(chunk, 0, bytesRead);
+        }
+
         buffer.Position = 0;
 
+        // Inspect image header dimensions via SKCodec BEFORE allocating full pixel memory (decompression bomb defense).
+        using (var codec = SKCodec.Create(buffer))
+        {
+            if (codec == null)
+                return false;
+
+            var info = codec.Info;
+            if (info.Width <= 0
+                || info.Height <= 0
+                || info.Width > MaxSourcePixelDimension
+                || info.Height > MaxSourcePixelDimension
+                || (long)info.Width * info.Height > MaxSourceTotalPixels)
+            {
+                return false;
+            }
+        }
+
+        buffer.Position = 0;
         using var bitmap = SKBitmap.Decode(buffer);
         if (bitmap == null || bitmap.Width <= 0 || bitmap.Height <= 0)
             return false;

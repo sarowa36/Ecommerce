@@ -7,6 +7,7 @@ using Ecommerce.Extensions;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Ecommerce.Areas.User.Controllers;
 
@@ -20,6 +21,7 @@ public class PaymentController : Controller
     private readonly IOrderService _orderService;
     private readonly IUserAddressService _userAddressService;
     private readonly IValidator<StartPaymentDTO> _startPaymentValidator;
+    private readonly IWebHostEnvironment _environment;
 
     public PaymentController(
         IPaymentService paymentService,
@@ -28,7 +30,8 @@ public class PaymentController : Controller
         IServiceErrorContainer errorContainer,
         IOrderService orderService,
         IUserAddressService userAddressService,
-        IValidator<StartPaymentDTO> startPaymentValidator)
+        IValidator<StartPaymentDTO> startPaymentValidator,
+        IWebHostEnvironment environment)
     {
         _paymentService = paymentService;
         _shoppingCartService = shoppingCartService;
@@ -37,6 +40,7 @@ public class PaymentController : Controller
         _orderService = orderService;
         _userAddressService = userAddressService;
         _startPaymentValidator = startPaymentValidator;
+        _environment = environment;
     }
 
     [HttpPost]
@@ -48,7 +52,13 @@ public class PaymentController : Controller
         var user = await _errorContainer.ExecuteAsync(() => _identityService.GetCurrentUserAsync());
         var shoppingCartItems = await _errorContainer.ExecuteAsync(() => _shoppingCartService.GetListAsync(user!));
         var address = await _errorContainer.ExecuteAsync(() => _userAddressService.GetAsync(user!, model.SelectedAddressId));
-        var order = await _errorContainer.ExecuteAsync(() => _orderService.CreateOrderAsync(user!, shoppingCartItems!, address!, model.TargetName, model.TargetPhone));
+        var order = await _errorContainer.ExecuteAsync(() => _orderService.CreateOrderAsync(
+            user!,
+            shoppingCartItems!,
+            address!,
+            model.TargetName,
+            model.TargetPhone,
+            model.CouponCode));
         var paymentRequest = await _errorContainer.ExecuteAsync(() => _paymentService.StartPaymentAsync(order!, user!));
 
         if (_errorContainer.IsSuccess && order != null && paymentRequest != null)
@@ -59,13 +69,16 @@ public class PaymentController : Controller
             return Ok(new { redirect = paymentRequest.PaymentPageUrl });
         }
 
-        if (order != null)
-            await _orderService.DeleteDraftOrderAsync(order);
+        if (order != null && paymentRequest != null)
+        {
+            await _orderService.RecordPaymentInitFailureAsync(order, paymentRequest);
+        }
 
         return BadRequest(_errorContainer.Errors);
     }
 
     [HttpPost]
+    [IgnoreAntiforgeryToken]
     public async Task<IActionResult> Callback(PaymentCallbackRequest val)
     {
         var result = await _errorContainer.ExecuteAsync(() => _paymentService.ProcessPaymentAsync(val));
@@ -86,10 +99,23 @@ public class PaymentController : Controller
     }
 
     [HttpPost]
+    [IgnoreAntiforgeryToken]
+    [EnableRateLimiting("webhook")]
     public async Task<IActionResult> WebHook([FromBody] IyziWebhookDTO? model)
     {
         if (model == null || string.IsNullOrWhiteSpace(model.Token))
             return BadRequest();
+
+        var signatureHeader = Request.Headers["X-IYZ-SIGNATURE-V3"].FirstOrDefault();
+        if (!_environment.IsDevelopment() || !string.IsNullOrWhiteSpace(signatureHeader))
+        {
+            if (!_paymentService.VerifyWebhookSignature(model, signatureHeader))
+                return Unauthorized();
+        }
+
+        // Fast local token existence check to prevent unauthenticated outbound Iyzipay API amplification.
+        if (!await _orderService.HasOrderWithTokenAsync(model.Token))
+            return NotFound();
 
         var requestObject = await HttpContext.Request.GetAsSerializableObjectAsync(model);
         var retrieved = await _errorContainer.ExecuteAsync(() =>

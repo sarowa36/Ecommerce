@@ -9,7 +9,9 @@ public class UserOrderVM
     public int Id { get; set; }
     public List<UserOrderItemVM> OrderItems { get; set; } = new();
     public decimal TotalPrice { get; set; }
+    public decimal ShippingFee { get; set; }
     public decimal Discount { get; set; }
+    public string? CouponCode { get; set; }
     public decimal PaidPrice { get; set; }
     public string? CargoCode { get; set; }
     public OrderStatus OrderStatus { get; set; }
@@ -18,6 +20,16 @@ public class UserOrderVM
     public AddressListValueVM? Address { get; set; }
     public string TargetName { get; set; } = string.Empty;
     public string TargetPhone { get; set; } = string.Empty;
+}
+
+public class AdminOrderVM : UserOrderVM
+{
+    public string? CustomerName { get; set; }
+    public string? CustomerEmail { get; set; }
+    public string? PaymentId { get; set; }
+    public string? PaymentFailureReason { get; set; }
+    public string? PaymentErrorCode { get; set; }
+    public string? PaymentErrorGroup { get; set; }
 }
 
 public class UserOrderItemVM

@@ -1,6 +1,7 @@
 using Ecommerce.Application.Abstractions.Services;
 using Ecommerce.Application.Common.Models;
 using Ecommerce.Application.Common.Results;
+using Ecommerce.Application.DTOs.Payments;
 using Ecommerce.Domain.Entities;
 using Iyzipay;
 using Iyzipay.Model;
@@ -9,6 +10,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Ecommerce.Infrastructure.Services;
 
@@ -18,6 +21,7 @@ public class IyziPayService : IPaymentService
     private readonly IServiceErrorContainer _errorContainer;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ICitiesAndDistrictsProvider _citiesAndDistricts;
+    private readonly IConfiguration _configuration;
 
     private HttpContext? HttpContext => _httpContextAccessor.HttpContext;
 
@@ -30,6 +34,7 @@ public class IyziPayService : IPaymentService
         _errorContainer = errorContainer;
         _httpContextAccessor = httpContextAccessor;
         _citiesAndDistricts = citiesAndDistricts;
+        _configuration = configuration;
         _options = new Options
         {
             ApiKey = configuration["Iyzipay:ApiKey"],
@@ -47,17 +52,18 @@ public class IyziPayService : IPaymentService
         var detail = order.Address?.Detail ?? string.Empty;
         var fullAddress = $"{cityName}/{districtName} Posta Kodu:{zip} {detail}";
 
-        var scheme = HttpContext?.Request.Scheme ?? "https";
-        var host = HttpContext?.Request.Host.ToString() ?? string.Empty;
+        var publicOrigin = ResolvePublicOrigin();
+        var grossBasketPrice = order.TotalPrice + order.ShippingFee;
+
         var request = new CreateCheckoutFormInitializeRequest
         {
             Locale = Locale.TR.ToString(),
-            Price = order.TotalPrice.ToString(CultureInfo.GetCultureInfo("en-US")),
+            Price = grossBasketPrice.ToString(CultureInfo.GetCultureInfo("en-US")),
             PaidPrice = order.PaidPrice.ToString(CultureInfo.GetCultureInfo("en-US")),
             Currency = Currency.TRY.ToString(),
             BasketId = order.Id.ToString(),
             PaymentGroup = PaymentGroup.PRODUCT.ToString(),
-            CallbackUrl = $"{scheme}://{host}/api/User/Payment/callback",
+            CallbackUrl = $"{publicOrigin}/api/User/Payment/callback",
             EnabledInstallments = new List<int> { 1, 2, 3, 4, 5, 6 },
             Buyer = new Buyer
             {
@@ -107,6 +113,18 @@ public class IyziPayService : IPaymentService
             }
         }
 
+        if (order.ShippingFee > 0m)
+        {
+            request.BasketItems.Add(new BasketItem
+            {
+                Id = $"SHIP-{order.Id}",
+                Name = "Shipping Fee",
+                ItemType = BasketItemType.PHYSICAL.ToString(),
+                Category1 = "Shipping",
+                Price = order.ShippingFee.ToString(CultureInfo.GetCultureInfo("en-US"))
+            });
+        }
+
         var checkoutFormInitialize = CheckoutFormInitialize.Create(request, _options);
         var isSuccess = string.Equals(checkoutFormInitialize.Status, "success", StringComparison.OrdinalIgnoreCase)
                         && !string.IsNullOrWhiteSpace(checkoutFormInitialize.PaymentPageUrl);
@@ -124,7 +142,9 @@ public class IyziPayService : IPaymentService
             IsSuccess = isSuccess,
             Token = checkoutFormInitialize.Token,
             PaymentPageUrl = checkoutFormInitialize.PaymentPageUrl,
-            ErrorMessage = checkoutFormInitialize.ErrorMessage
+            ErrorMessage = checkoutFormInitialize.ErrorMessage,
+            ErrorCode = checkoutFormInitialize.ErrorCode,
+            ErrorGroup = checkoutFormInitialize.ErrorGroup
         });
     }
 
@@ -142,15 +162,21 @@ public class IyziPayService : IPaymentService
         {
             BasketId = retrieved.BasketId,
             Token = retrieved.Token,
+            PaymentId = retrieved.PaymentId,
             PaymentStatus = retrieved.PaymentStatus,
             Status = retrieved.Status,
+            ErrorMessage = retrieved.ErrorMessage,
+            ErrorCode = retrieved.ErrorCode,
+            ErrorGroup = retrieved.ErrorGroup,
             RawJson = JsonConvert.SerializeObject(retrieved)
         });
     }
 
     public Task<PaymentOperationResult> RefundOrderAsync(OrderRefund orderRefund)
     {
-        var paymentId = ExtractPaymentId(orderRefund.Order.PaymentResult);
+        var paymentId = !string.IsNullOrWhiteSpace(orderRefund.Order.PaymentId)
+            ? orderRefund.Order.PaymentId
+            : ExtractPaymentId(orderRefund.Order.PaymentResult);
         var refundRequest = new CreateAmountBasedRefundRequest
         {
             Locale = Locale.TR.ToString(),
@@ -164,7 +190,9 @@ public class IyziPayService : IPaymentService
 
     public Task<PaymentOperationResult> RefundOrderAsync(Order order)
     {
-        var paymentId = ExtractPaymentId(order.PaymentResult);
+        var paymentId = !string.IsNullOrWhiteSpace(order.PaymentId)
+            ? order.PaymentId
+            : ExtractPaymentId(order.PaymentResult);
         var refundRequest = new CreateAmountBasedRefundRequest
         {
             Locale = Locale.TR.ToString(),
@@ -178,7 +206,9 @@ public class IyziPayService : IPaymentService
 
     public Task<PaymentOperationResult> CancelOrderAsync(Order order, string description = "")
     {
-        var paymentId = ExtractPaymentId(order.PaymentResult);
+        var paymentId = !string.IsNullOrWhiteSpace(order.PaymentId)
+            ? order.PaymentId
+            : ExtractPaymentId(order.PaymentResult);
         var cancelRequest = new CreateCancelRequest
         {
             Locale = Locale.TR.ToString(),
@@ -202,7 +232,9 @@ public class IyziPayService : IPaymentService
 
     public Task<PaymentOperationResult> CancelOrRefundOrderAsync(Order order, string description = "")
     {
-        var paymentId = ExtractPaymentId(order.PaymentResult);
+        var paymentId = !string.IsNullOrWhiteSpace(order.PaymentId)
+            ? order.PaymentId
+            : ExtractPaymentId(order.PaymentResult);
         if (string.IsNullOrWhiteSpace(paymentId))
         {
             _errorContainer.AddModelOnlyError("Payment record not found for this order.");
@@ -262,6 +294,70 @@ public class IyziPayService : IPaymentService
             return null;
 
         return JsonConvert.DeserializeObject<CheckoutForm>(paymentResultJson)?.PaymentId;
+    }
+
+    public bool VerifyWebhookSignature(IyziWebhookDTO payload, string? signatureHeader)
+    {
+        if (string.IsNullOrWhiteSpace(signatureHeader) || string.IsNullOrWhiteSpace(_options.SecretKey))
+            return false;
+
+        var providedBytes = Encoding.UTF8.GetBytes(signatureHeader.Trim().ToLowerInvariant());
+        var keyBytes = Encoding.UTF8.GetBytes(_options.SecretKey);
+
+        // Iyzipay V3 CheckoutForm / HPP signature formats:
+        var checkoutFormMessage = string.Concat(
+            _options.SecretKey,
+            payload.IyziEventType ?? string.Empty,
+            payload.IyziPaymentId ?? string.Empty,
+            payload.Token ?? string.Empty,
+            payload.PaymentConversationId ?? string.Empty,
+            payload.Status ?? string.Empty);
+
+        var tokenOnlyMessage = string.Concat(
+            _options.SecretKey,
+            payload.IyziEventType ?? string.Empty,
+            payload.Token ?? string.Empty,
+            payload.PaymentConversationId ?? string.Empty,
+            payload.Status ?? string.Empty);
+
+        return MatchesHmacHex(keyBytes, checkoutFormMessage, providedBytes)
+               || MatchesHmacHex(keyBytes, tokenOnlyMessage, providedBytes);
+    }
+
+    private static bool MatchesHmacHex(byte[] keyBytes, string message, byte[] providedLowerHexBytes)
+    {
+        var hash = HMACSHA256.HashData(keyBytes, Encoding.UTF8.GetBytes(message));
+        var expectedLowerHexBytes = Encoding.UTF8.GetBytes(Convert.ToHexString(hash).ToLowerInvariant());
+        return providedLowerHexBytes.Length == expectedLowerHexBytes.Length
+               && CryptographicOperations.FixedTimeEquals(providedLowerHexBytes, expectedLowerHexBytes);
+    }
+
+    private string ResolvePublicOrigin()
+    {
+        var configured = _configuration["App:PublicBaseUrl"]?.Trim();
+        if (!string.IsNullOrEmpty(configured)
+            && Uri.TryCreate(configured, UriKind.Absolute, out var publicUri)
+            && (publicUri.Scheme == Uri.UriSchemeHttps || publicUri.Scheme == Uri.UriSchemeHttp))
+        {
+            return configured.TrimEnd('/');
+        }
+
+        var req = HttpContext?.Request;
+        if (req != null)
+        {
+            var hostName = req.Host.Host;
+            if (string.Equals(hostName, "localhost", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(hostName, "127.0.0.1", StringComparison.Ordinal)
+                || string.Equals(hostName, "::1", StringComparison.Ordinal))
+            {
+                var scheme = req.Scheme is "https" or "http" ? req.Scheme : "https";
+                return req.Host.Port.HasValue
+                    ? $"{scheme}://{hostName}:{req.Host.Port.Value}"
+                    : $"{scheme}://{hostName}";
+            }
+        }
+
+        return "https://localhost:7121";
     }
 
     private string? GetIp()

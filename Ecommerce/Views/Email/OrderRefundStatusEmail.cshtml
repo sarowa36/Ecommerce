@@ -1,0 +1,70 @@
+@using Ecommerce.Domain.Entities
+@using Ecommerce.Domain.Enums
+@model OrderRefund
+@{
+    var title = Model.OrderRefundStatus switch
+    {
+        OrderRefundStatus.ApprovedAndWaitingDelivery => "İade Talebiniz Onaylandı",
+        OrderRefundStatus.Accepted => "İade Ödemeniz Tamamlandı",
+        OrderRefundStatus.Ignored => "İade Talebiniz Sonuçlandı",
+        _ => "İade Talebi Bilgilendirmesi"
+    };
+    ViewData["Title"] = title;
+}
+<p class="description mb-20">
+    <strong>#@Model.OrderId</strong> numaralı siparişinize ait <strong>#@Model.Id</strong> numaralı iade talebinizin durumu güncellendi:
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" border="0">
+    <tbody>
+        <tr>
+            <td class="kvl kvl-key">Durum :</td>
+            <td class="kvl kvl-value">
+                <strong>
+                    @(Model.OrderRefundStatus switch
+                    {
+                        OrderRefundStatus.ApprovedAndWaitingDelivery => "Onaylandı — Ürünü İade Kargo Kodu ile Gönderiniz",
+                        OrderRefundStatus.Accepted => "İade Kabul Edildi ve Ücret İadesi Yapıldı",
+                        OrderRefundStatus.Ignored => "İade Talebi Reddedildi",
+                        _ => Model.OrderRefundStatus.ToString()
+                    })
+                </strong>
+            </td>
+        </tr>
+        @if (!string.IsNullOrWhiteSpace(Model.CargoCode))
+        {
+            <tr>
+                <td class="kvl kvl-key">İade Kargo Kodu :</td>
+                <td class="kvl kvl-value"><strong>@Model.CargoCode</strong></td>
+            </tr>
+        }
+        <tr>
+            <td class="kvl kvl-key">İade Tutarı :</td>
+            <td class="kvl kvl-value">@Model.TotalRefundAmount TL</td>
+        </tr>
+        @if (!string.IsNullOrWhiteSpace(Model.SellerResponse))
+        {
+            <tr>
+                <td class="kvl kvl-key">Satıcı Notu :</td>
+                <td class="kvl kvl-value">@Model.SellerResponse</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (Model.OrderRefundOrderItems != null && Model.OrderRefundOrderItems.Count > 0)
+{
+    <h3 style="margin-top:20px;">İade Kapsamındaki Ürünler</h3>
+    <hr class="divider" />
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" border="0">
+        <tbody>
+            @foreach (var rel in Model.OrderRefundOrderItems)
+            {
+                <tr>
+                    <td class="kvl kvl-key">@rel.OrderItem.ProductName</td>
+                    <td class="kvl kvl-value">@rel.ItemQuantity adet</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

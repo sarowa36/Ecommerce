@@ -2,14 +2,18 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import { VPagination } from 'vuetify/components'
 import { DashboardLayout } from '@/components/dashboard'
 import { questionService } from '@/services'
 import { useUiStore } from '@/stores/uiStore'
 import { router_names } from '@/router'
 import type { UserProductQuestionDto } from '@/types'
 
+const pageSize = 20
 const uiStore = useUiStore()
 const questions = ref<UserProductQuestionDto[]>([])
+const page = ref(1)
+const totalPage = ref(0)
 
 const formatDate = (iso: string | null) => {
   if (!iso) return ''
@@ -20,12 +24,23 @@ const formatDate = (iso: string | null) => {
   })
 }
 
-onMounted(async () => {
-  const res = await questionService.getMyQuestions()
-  if (res.isSuccess && Array.isArray(res.data)) {
-    questions.value = res.data
+const loadMyQuestions = async () => {
+  const res = await questionService.getMyQuestions(page.value, pageSize)
+  if (res.isSuccess && res.data && Array.isArray(res.data.values)) {
+    questions.value = res.data.values
+    totalPage.value = Math.ceil((res.data.count || 0) / pageSize)
+  } else {
+    questions.value = []
+    totalPage.value = 0
   }
-})
+}
+
+const paginationChange = async (newPage: number) => {
+  page.value = newPage
+  await loadMyQuestions()
+}
+
+onMounted(loadMyQuestions)
 </script>
 
 <template>
@@ -72,6 +87,16 @@ onMounted(async () => {
             </div>
             <div>{{ q.answerText }}</div>
           </div>
+        </div>
+
+        <div v-if="totalPage > 1" class="mt-2">
+          <v-pagination
+            v-model="page"
+            :length="totalPage"
+            :total-visible="5"
+            density="comfortable"
+            @update:modelValue="paginationChange"
+          />
         </div>
       </div>
     </div>

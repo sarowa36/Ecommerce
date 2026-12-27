@@ -1,7 +1,9 @@
 using Ecommerce.Application.Abstractions.Persistence;
 using Ecommerce.Application.Abstractions.Persistence.Repositories;
 using Ecommerce.Application.Abstractions.Services;
+using Ecommerce.Application.Common.Models;
 using Ecommerce.Domain.Entities;
+using System.Globalization;
 using Ecommerce.Infrastructure.Identity;
 using Ecommerce.Infrastructure.Persistence;
 using Ecommerce.Infrastructure.Persistence.Interceptors;
@@ -45,11 +47,27 @@ public static class DependencyInjection
         services.AddScoped<IProductReviewRepository, ProductReviewRepository>();
         services.AddScoped<IProductQuestionRepository, ProductQuestionRepository>();
         services.AddScoped<IContactMessageRepository, ContactMessageRepository>();
+        services.AddScoped<ICouponRepository, CouponRepository>();
+
+        var shippingOptions = new ShippingPricingOptions();
+        if (decimal.TryParse(configuration["Shipping:StandardFee"], NumberStyles.Number, CultureInfo.InvariantCulture, out var stdFee) && stdFee >= 0m)
+            shippingOptions.StandardShippingFee = stdFee;
+        if (decimal.TryParse(configuration["Shipping:FreeShippingThreshold"], NumberStyles.Number, CultureInfo.InvariantCulture, out var freeThreshold) && freeThreshold >= 0m)
+            shippingOptions.FreeShippingThreshold = freeThreshold;
+        services.AddSingleton(shippingOptions);
 
         // Identity & Auth
         services.Configure<IdentityOptions>(options =>
         {
             options.SignIn.RequireConfirmedEmail = true;
+            options.Lockout.AllowedForNewUsers = true;
+            options.Lockout.MaxFailedAccessAttempts = 5;
+            options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        });
+
+        services.Configure<SecurityStampValidatorOptions>(options =>
+        {
+            options.ValidationInterval = TimeSpan.FromMinutes(5);
         });
 
         services.AddAuthentication(IdentityConstants.ApplicationScheme)
@@ -58,6 +76,11 @@ public static class DependencyInjection
                 options.ApplicationCookie?.Configure(opt =>
                 {
                     opt.LoginPath = "/Login";
+                    opt.Cookie.HttpOnly = true;
+                    opt.Cookie.SameSite = SameSiteMode.Lax;
+                    opt.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                    opt.ExpireTimeSpan = TimeSpan.FromDays(7);
+                    opt.SlidingExpiration = true;
                     opt.Events.OnRedirectToLogin = OnRedirectToLoginAsync;
                     opt.Events.OnRedirectToAccessDenied = OnRedirectToAccessDeniedAsync;
                 });

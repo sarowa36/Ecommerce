@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IProductReviewService, ProductReviewService>();
         services.AddScoped<IProductQuestionService, ProductQuestionService>();
         services.AddScoped<IContactService, ContactService>();
+        services.AddScoped<ICouponService, CouponService>();
 
         return services;
     }

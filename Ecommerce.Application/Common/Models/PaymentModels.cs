@@ -6,6 +6,8 @@ public class PaymentInitResult
     public string? Token { get; set; }
     public string? PaymentPageUrl { get; set; }
     public string? ErrorMessage { get; set; }
+    public string? ErrorCode { get; set; }
+    public string? ErrorGroup { get; set; }
 }
 
 public class PaymentCallbackRequest
@@ -19,8 +21,12 @@ public class PaymentCallbackResult
 {
     public string? BasketId { get; set; }
     public string? Token { get; set; }
+    public string? PaymentId { get; set; }
     public string? PaymentStatus { get; set; }
     public string? Status { get; set; }
+    public string? ErrorMessage { get; set; }
+    public string? ErrorCode { get; set; }
+    public string? ErrorGroup { get; set; }
     public string? RawJson { get; set; }
 }
 

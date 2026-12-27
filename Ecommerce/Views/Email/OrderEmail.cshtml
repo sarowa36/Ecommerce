@@ -105,12 +105,23 @@
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%" border="0">
     <tbody>
         <tr>
-            <td class="kvl kvl-key">Ödenen tutar :</td>
-            <td class="kvl kvl-value">@Model.PaidPrice TL</td>
+            <td class="kvl kvl-key">Ürünler Toplamı :</td>
+            <td class="kvl kvl-value">@Model.TotalPrice TL</td>
         </tr>
         <tr>
-            <td class="kvl kvl-key">Toplam Tutar :</td>
-            <td class="kvl kvl-value">@Model.TotalPrice</td>
+            <td class="kvl kvl-key">Kargo Ücreti :</td>
+            <td class="kvl kvl-value">@(Model.ShippingFee > 0 ? $"{Model.ShippingFee} TL" : "Ücretsiz")</td>
+        </tr>
+        @if (Model.DiscountAmount > 0)
+        {
+            <tr>
+                <td class="kvl kvl-key">İndirim @(string.IsNullOrEmpty(Model.CouponCode) ? "" : $"({Model.CouponCode})") :</td>
+                <td class="kvl kvl-value">-@Model.DiscountAmount TL</td>
+            </tr>
+        }
+        <tr>
+            <td class="kvl kvl-key">Ödenen Tutar :</td>
+            <td class="kvl kvl-value"><strong>@Model.PaidPrice TL</strong></td>
         </tr>
     </tbody>
 </table>

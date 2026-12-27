@@ -24,10 +24,10 @@ public class ProductQuestionController : Controller
         _answerValidator = answerValidator;
     }
 
-    public async Task<IActionResult> GetList(bool onlyUnanswered = false)
+    public async Task<IActionResult> GetList(bool onlyUnanswered = false, int page = 1, int pageSize = 20)
     {
-        var questions = await _questionService.GetAdminQuestionsAsync(onlyUnanswered);
-        return Ok(questions);
+        var (values, count) = await _questionService.GetAdminQuestionsPagedAsync(onlyUnanswered, page, pageSize);
+        return Ok(new { values, count });
     }
 
     [HttpPost]

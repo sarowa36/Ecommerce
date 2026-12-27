@@ -16,7 +16,7 @@ const toast = useToast()
 const uiStore = useUiStore()
 
 const initiated = ref(false)
-const itemsPerPage = ref(Number(route.query.itemsPerPage) || 10)
+const itemsPerPage = ref(Number(route.query.itemsPerPage) || 20)
 const page = ref(Number(route.query.page) || 1)
 const serverItems = ref<ProductListItem[]>([])
 const totalItems = ref(0)
@@ -27,6 +27,7 @@ const headers = [
   { title: 'Image', key: 'image', align: 'center' as const, sortable: false },
   { title: 'Name', key: 'name', align: 'center' as const },
   { title: 'Price', key: 'price', align: 'center' as const },
+  { title: 'Stock', key: 'stock', align: 'center' as const },
   { title: 'Rating', key: 'rating', align: 'center' as const, sortable: false },
   { title: 'Actions', key: 'actions', align: 'center' as const, sortable: false }
 ]
@@ -38,7 +39,7 @@ const fetchProducts = async (
   sortByOrder?: string
 ) => {
   const safePage = Math.max(1, Number(targetPage) || 1)
-  const safePerPage = Number(targetPerPage) || 10
+  const safePerPage = Number(targetPerPage) || 20
   const response = await productService.getAdminList({
     page: safePage,
     itemsPerPage: safePerPage,
@@ -126,7 +127,7 @@ watch(
           v-model:items-per-page="itemsPerPage"
           :items-per-page-options="[
             { value: 10, title: '10' },
-            { value: 25, title: '25' },
+            { value: 20, title: '20' },
             { value: 50, title: '50' },
             { value: 100, title: '100' }
           ]"
@@ -144,7 +145,30 @@ watch(
             </v-card>
           </template>
           <template v-slot:item.price="{ item }">
-            <span class="fw-medium">${{ item.price }}</span>
+            <div>
+              <span class="fw-medium text_theme">${{ item.price }}</span>
+              <del
+                v-if="item.compareAtPrice && item.compareAtPrice > item.price"
+                class="small text-muted ms-1"
+              >
+                ${{ item.compareAtPrice }}
+              </del>
+            </div>
+          </template>
+          <template v-slot:item.stock="{ item }">
+            <span
+              v-if="(item.stock ?? 0) <= 0"
+              class="badge bg-danger-subtle text-danger border border-danger-subtle"
+            >
+              Out of Stock (0)
+            </span>
+            <span
+              v-else-if="(item.stock ?? 0) <= 5"
+              class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+            >
+              Low: {{ item.stock }}
+            </span>
+            <span v-else class="theme_badge">{{ item.stock }} in stock</span>
           </template>
           <template v-slot:item.rating="{ item }">
             <v-rating :model-value="item.rating ?? 0" color="#c8922a" density="compact" size="small" readonly></v-rating>

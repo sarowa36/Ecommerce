@@ -1,5 +1,10 @@
 import axios from 'axios'
-import type { AdminProductQuestionDto, ProductQuestionDto, UserProductQuestionDto } from '@/types'
+import type {
+  AdminProductQuestionDto,
+  PagedList,
+  ProductQuestionDto,
+  UserProductQuestionDto
+} from '@/types'
 
 export const questionService = {
   getByProduct(productId: number | string) {
@@ -10,12 +15,14 @@ export const questionService = {
   ask(payload: { productId: number | string; questionText: string }) {
     return axios.postForm('User/ProductQuestion/Ask', payload)
   },
-  getMyQuestions() {
-    return axios.get<UserProductQuestionDto[]>('User/ProductQuestion/GetMyQuestions')
+  getMyQuestions(page = 1, pageSize = 20) {
+    return axios.get<PagedList<UserProductQuestionDto>>('User/ProductQuestion/GetMyQuestions', {
+      params: { page, pageSize }
+    })
   },
-  getAdminList(onlyUnanswered = false) {
-    return axios.get<AdminProductQuestionDto[]>('Admin/ProductQuestion/GetList', {
-      params: { onlyUnanswered }
+  getAdminList(onlyUnanswered = false, page = 1, pageSize = 20) {
+    return axios.get<PagedList<AdminProductQuestionDto>>('Admin/ProductQuestion/GetList', {
+      params: { onlyUnanswered, page, pageSize }
     })
   },
   answer(payload: { id: number; answerText: string }) {

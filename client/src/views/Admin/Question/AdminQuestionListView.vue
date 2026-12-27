@@ -3,18 +3,22 @@ import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { useToast } from 'vue-toastification'
-import { VDialog, VCard, VCardText, VCardActions, VSpacer, VBtn } from 'vuetify/components'
+import { VDialog, VCard, VCardText, VCardActions, VSpacer, VBtn, VPagination } from 'vuetify/components'
 import { DashboardLayout } from '@/components/dashboard'
 import { questionService } from '@/services'
 import { useUiStore } from '@/stores/uiStore'
 import { router_names } from '@/router'
 import type { AdminProductQuestionDto, ApiErrorMap } from '@/types'
 
+const pageSize = 20
 const toast = useToast()
 const uiStore = useUiStore()
 
 const questions = ref<AdminProductQuestionDto[]>([])
 const onlyUnanswered = ref(false)
+const page = ref(1)
+const totalPage = ref(0)
+
 const showAnswerDialog = ref(false)
 const showDeleteDialog = ref(false)
 const selectedQuestion = ref<AdminProductQuestionDto | null>(null)
@@ -22,10 +26,24 @@ const answerText = ref('')
 const errors = ref<ApiErrorMap>({})
 
 const loadQuestions = async () => {
-  const res = await questionService.getAdminList(onlyUnanswered.value)
-  if (res.isSuccess && Array.isArray(res.data)) {
-    questions.value = res.data
+  const res = await questionService.getAdminList(onlyUnanswered.value, page.value, pageSize)
+  if (res.isSuccess && res.data && Array.isArray(res.data.values)) {
+    questions.value = res.data.values
+    totalPage.value = Math.ceil((res.data.count || 0) / pageSize)
+  } else {
+    questions.value = []
+    totalPage.value = 0
   }
+}
+
+const onToggleUnanswered = async () => {
+  page.value = 1
+  await loadQuestions()
+}
+
+const paginationChange = async (newPage: number) => {
+  page.value = newPage
+  await loadQuestions()
 }
 
 const openAnswerDialog = (q: AdminProductQuestionDto) => {
@@ -62,6 +80,9 @@ const confirmDelete = async () => {
   if (res.isSuccess) {
     toast.success('Question deleted.')
     showDeleteDialog.value = false
+    if (questions.value.length === 1 && page.value > 1) {
+      page.value -= 1
+    }
     await loadQuestions()
   }
 }
@@ -88,7 +109,7 @@ onMounted(loadQuestions)
             v-model="onlyUnanswered"
             class="form-check-input"
             type="checkbox"
-            @change="loadQuestions"
+            @change="onToggleUnanswered"
           />
           <label class="form-check-label" for="unansweredSwitch">Unanswered only</label>
         </div>
@@ -130,6 +151,16 @@ onMounted(loadQuestions)
             </div>
             <div>{{ q.answerText }}</div>
           </div>
+        </div>
+
+        <div v-if="totalPage > 1" class="mt-2">
+          <v-pagination
+            v-model="page"
+            :length="totalPage"
+            :total-visible="5"
+            density="comfortable"
+            @update:modelValue="paginationChange"
+          />
         </div>
       </div>
     </div>

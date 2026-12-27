@@ -1,5 +1,12 @@
 import axios from 'axios'
-import type { AdminPagedList, PagedList, ProductDetail, ProductListItem, ProductUpdateDetail } from '@/types'
+import type {
+  AdminPagedList,
+  LowStockProductDto,
+  PagedList,
+  ProductDetail,
+  ProductListItem,
+  ProductUpdateDetail
+} from '@/types'
 
 export const productService = {
   getCatalogList(params?: {
@@ -9,6 +16,7 @@ export const productService = {
     max?: number | string
     search?: string
     page?: number | string
+    inStockOnly?: boolean
   }) {
     return axios.get<PagedList<ProductListItem>>('Anonym/Product/GetList', { params })
   },
@@ -22,6 +30,9 @@ export const productService = {
     sortOrder?: string
   }) {
     return axios.get<AdminPagedList<ProductListItem>>('Admin/Product/GetList', { params })
+  },
+  getLowStock(threshold = 5, take = 15) {
+    return axios.get<LowStockProductDto[]>('Admin/Product/LowStock', { params: { threshold, take } })
   },
   getForUpdate(id: number | string) {
     return axios.get<ProductUpdateDetail>('Admin/Product/Update', { params: { id } })

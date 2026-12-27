@@ -33,6 +33,8 @@ import SaveView from '@/views/User/SaveView.vue'
 import MyQuestionsView from '@/views/User/MyQuestionsView.vue'
 import AdminQuestionListView from '@/views/Admin/Question/AdminQuestionListView.vue'
 import AdminContactMessagesView from '@/views/Admin/Contact/AdminContactMessagesView.vue'
+import CouponListView from '@/views/Admin/Coupon/CouponListView.vue'
+import ExhaustedCouponListView from '@/views/Admin/Coupon/ExhaustedCouponListView.vue'
 
 class RouterNames {
   home = 'home'
@@ -60,6 +62,8 @@ class RouterNames {
   admin_order_refunds_list = 'admin_order_refunds_list'
   admin_question_list = 'admin_question_list'
   admin_contact_list = 'admin_contact_list'
+  admin_coupon_list = 'admin_coupon_list'
+  admin_coupon_exhausted_list = 'admin_coupon_exhausted_list'
   admin_category_list = 'admin_category_list'
   admin_category_create = 'admin_category_create'
   admin_category_update = 'admin_category_update'
@@ -248,6 +252,16 @@ const router = createRouter({
           path: 'Messages',
           name: router_names.admin_contact_list,
           component: AdminContactMessagesView
+        },
+        {
+          path: 'Coupons',
+          name: router_names.admin_coupon_list,
+          component: CouponListView
+        },
+        {
+          path: 'Coupons/Exhausted',
+          name: router_names.admin_coupon_exhausted_list,
+          component: ExhaustedCouponListView
         }
       ]
     },

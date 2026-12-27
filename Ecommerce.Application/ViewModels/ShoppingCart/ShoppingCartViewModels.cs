@@ -9,7 +9,9 @@ public class AnonymShoppingCartListValueVM
     public string? ProductImage { get; set; }
     public string ProductName { get; set; } = string.Empty;
     public decimal ProductPrice { get; set; }
+    public decimal? CompareAtPrice { get; set; }
     public int Quantity { get; set; }
+    public int AvailableStock { get; set; }
     public List<SelectedProductVariationVM> SelectedVariation { get; set; } = new();
 }
 
@@ -20,6 +22,8 @@ public class ShoppingCartItemValueVM
     public string? ProductImage { get; set; }
     public string ProductName { get; set; } = string.Empty;
     public decimal ProductPrice { get; set; }
+    public decimal? CompareAtPrice { get; set; }
     public int Quantity { get; set; }
+    public int AvailableStock { get; set; }
     public List<SelectedProductVariationVM> Variation { get; set; } = new();
 }

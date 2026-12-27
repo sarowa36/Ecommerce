@@ -12,6 +12,12 @@ export interface ProductVariation {
   value: string[]
 }
 
+export interface ProductVariantStock {
+  key: string
+  selections: Record<string, string>
+  stock: number
+}
+
 export interface PagedList<T> {
   values: T[]
   count: number

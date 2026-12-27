@@ -53,6 +53,18 @@ const adminMenuItems: DashboardMenuItemValue[] = [
   new DashboardMenuItemValue({ icon: 'bag-shopping', link: { name: router_names.admin_order_list }, text: 'Orders' }),
   new DashboardMenuItemValue({ icon: 'rotate-left', link: { name: router_names.admin_order_refunds_list }, text: 'Order Refunds' }),
   new DashboardMenuItemValue({
+    icon: 'ticket',
+    link: { name: router_names.admin_coupon_list },
+    text: 'Coupons',
+    childItems: [
+      new DashboardMenuItemValue({
+        icon: 'clock-rotate-left',
+        text: 'Exhausted Codes',
+        link: { name: router_names.admin_coupon_exhausted_list }
+      })
+    ]
+  }),
+  new DashboardMenuItemValue({
     icon: 'list',
     link: { name: router_names.admin_category_list },
     text: 'Categories',

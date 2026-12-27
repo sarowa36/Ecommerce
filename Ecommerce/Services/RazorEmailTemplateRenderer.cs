@@ -43,6 +43,16 @@ public class RazorEmailTemplateRenderer : IEmailTemplateRenderer
         return RenderViewAsync("/Views/Email/OrderEmail.cshtml", model: order);
     }
 
+    public Task<string> RenderOrderShippedEmailAsync(Order order)
+    {
+        return RenderViewAsync("/Views/Email/OrderShippedEmail.cshtml", model: order);
+    }
+
+    public Task<string> RenderOrderRefundStatusEmailAsync(OrderRefund refund)
+    {
+        return RenderViewAsync("/Views/Email/OrderRefundStatusEmail.cshtml", model: refund);
+    }
+
     public Task<string> RenderResetPasswordEmailAsync(string userId, string token)
     {
         var viewData = new Dictionary<string, object?>

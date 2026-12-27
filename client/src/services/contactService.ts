@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { ContactMessageDto } from '@/types'
+import type { ContactPagedListDto } from '@/types'
 
 export const contactService = {
   send(payload: {
@@ -12,8 +12,10 @@ export const contactService = {
   }) {
     return axios.postForm('Anonym/Contact/Send', payload)
   },
-  getAdminList() {
-    return axios.get<ContactMessageDto[]>('Admin/Contact/GetList')
+  getAdminList(page = 1, pageSize = 20) {
+    return axios.get<ContactPagedListDto>('Admin/Contact/GetList', {
+      params: { page, pageSize }
+    })
   },
   markAsRead(id: number) {
     return axios.postForm('Admin/Contact/MarkAsRead', { id })

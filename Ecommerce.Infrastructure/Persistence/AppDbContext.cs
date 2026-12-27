@@ -41,6 +41,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasPrecision(18, 2);
 
         modelBuilder.Entity<Product>()
+            .Property(x => x.CompareAtPrice)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<Product>()
+            .Property(x => x.Stock)
+            .HasDefaultValue(20);
+
+        modelBuilder.Entity<Product>()
             .Property(x => x.Images)
             .HasConversion(
                 x => JsonConvert.SerializeObject(x),
@@ -53,6 +61,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
                 x => JsonConvert.SerializeObject(x),
                 x => JsonConvert.DeserializeObject<List<ProductVariation>>(x),
                 CreateNullableJsonListComparer<ProductVariation>());
+
+        modelBuilder.Entity<Product>()
+            .Property(x => x.VariantStocks)
+            .HasConversion(
+                x => x == null ? null : JsonConvert.SerializeObject(x),
+                x => string.IsNullOrWhiteSpace(x) ? null : JsonConvert.DeserializeObject<List<ProductVariantStock>>(x),
+                CreateNullableJsonListComparer<ProductVariantStock>());
 
         modelBuilder.Entity<ShoppingCartItem>()
             .Property(x => x.Variation)
@@ -70,8 +85,36 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasPrecision(18, 2);
 
         modelBuilder.Entity<Order>()
+            .Property(x => x.ShippingFee)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<Order>()
+            .Property(x => x.DiscountAmount)
+            .HasPrecision(18, 2);
+
+        modelBuilder.Entity<Order>()
+            .Property(x => x.CouponCode)
+            .HasMaxLength(32);
+
+        modelBuilder.Entity<Order>()
             .Property(x => x.PaidPrice)
             .HasPrecision(18, 2);
+
+        modelBuilder.Entity<Order>()
+            .Property(x => x.PaymentId)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<Order>()
+            .Property(x => x.PaymentErrorCode)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<Order>()
+            .Property(x => x.PaymentErrorGroup)
+            .HasMaxLength(64);
+
+        modelBuilder.Entity<Order>()
+            .Property(x => x.PaymentFailureReason)
+            .HasMaxLength(500);
 
         modelBuilder.Entity<Order>()
             .Property(x => x.PaymentResult)
@@ -150,6 +193,15 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.NoAction);
 
+        modelBuilder.Entity<Coupon>(b =>
+        {
+            b.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            b.Property(x => x.DiscountValue).HasPrecision(18, 2);
+            b.Property(x => x.MinimumOrderAmount).HasPrecision(18, 2);
+            b.Property(x => x.MaxDiscountAmount).HasPrecision(18, 2);
+            b.HasIndex(x => x.Code);
+        });
+
         base.OnModelCreating(modelBuilder);
     }
 
@@ -167,4 +219,5 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ProductReviewVote> ProductReviewVotes { get; set; } = null!;
     public DbSet<ProductQuestion> ProductQuestions { get; set; } = null!;
     public DbSet<ContactMessage> ContactMessages { get; set; } = null!;
+    public DbSet<Coupon> Coupons { get; set; } = null!;
 }

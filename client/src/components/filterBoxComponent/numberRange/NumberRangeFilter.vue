@@ -41,6 +41,7 @@ const triggerSearch = () => {
 
 <template>
   <FilterBoxLayout>
+    <div class="h5 theme_heading mb-2">Price Range</div>
     <div class="price_filter">
       <TextBox
         v-model="minVal"
